@@ -1,0 +1,8 @@
+{
+  "name": "Excel Print and Packs Pvt. Ltd.",
+  "description": "Offset printing, monocartons, rigid boxes, corrugated packaging, promotional print, and trusted client partnerships.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

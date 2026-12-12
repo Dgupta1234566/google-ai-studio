@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --cmyk-cyan: #00a8e8;
+    --cmyk-magenta: #d8006c;
+    --cmyk-yellow: #f7d117;
+    --cmyk-black: #111318;
+    --paper-bg: #faf8f4;
+    --paper-surface: #ffffff;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #faf8f4;
+    color: #111318;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark body {
+    background-color: #111318;
+    color: #faf8f4;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tech {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bg-halftone-dots {
+  background-image: radial-gradient(rgba(17, 19, 24, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+html.dark .bg-halftone-dots {
+  background-image: radial-gradient(rgba(250, 248, 244, 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes client-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-client-marquee {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: client-marquee 28s linear infinite;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .animate-client-marquee:hover {
+    animation-play-state: paused;
+  }
+}

@@ -31,6 +31,7 @@ import {
 import { SizeUnit, formatMockupDimensions, getMockupByProductId } from '../data/mockups';
 import {
   ALL_SIX_FACES,
+  ArtworkOrientation,
   BOX_COLOR_SWATCHES,
   BoxFaceId,
   FaceArtworkConfig,
@@ -99,6 +100,9 @@ export function Mockup3DStudio({
   const viewportRef = useRef<Mockup3DViewportHandle | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const calendarMultiFileInputRef = useRef<HTMLInputElement | null>(null);
+  const calendarMonthFileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingCalendarMonthRef = useRef<number>(0);
 
   const product =
     PRODUCTS.find((p) => p.id === selectedProductId) ?? PRODUCTS[0];
@@ -111,37 +115,39 @@ export function Mockup3DStudio({
     () => parseDimensionsMm(activeSize.mm, profile.archetype),
     [activeSize.mm, profile.archetype],
   );
+  const [artworkOrientation, setArtworkOrientation] = useState<ArtworkOrientation>(
+    () => (dimensions.width >= dimensions.height ? 'horizontal' : 'vertical'),
+  );
   const productSamples = useMemo(
-    () => getSampleMockupsForProduct(product.id, dimensions),
-    [product.id, dimensions],
+    () => getSampleMockupsForProduct(product.id, dimensions, artworkOrientation),
+    [product.id, dimensions, artworkOrientation],
   );
 
   const [targetFace, setTargetFace] = useState<'all' | BoxFaceId>('all');
   const [autoBuildSixSides, setAutoBuildSixSides] = useState<boolean>(true);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(
-    () => getSampleMockupsForProduct(product.id, dimensions)[0]?.id ?? null,
+    () => productSamples[0]?.id ?? null,
   );
   const [sourcePhotoUrl, setSourcePhotoUrl] = useState<string | null>(null);
   const [isComposingWrap, setIsComposingWrap] = useState<boolean>(false);
 
   const [faceArtworks, setFaceArtworks] = useState<FaceArtworkMap>(() => {
-    const initialSample = getSampleMockupsForProduct(product.id, dimensions)[0];
+    const initialSample = productSamples[0];
     return initialSample
       ? buildFaceMapFromSample(initialSample)
       : createInitialFaceMap(profile.defaultBoxColor);
   });
   const [finish, setFinish] = useState<MaterialFinish>(
-    () =>
-      getSampleMockupsForProduct(product.id, dimensions)[0]?.finish ??
-      profile.recommendedFinish,
+    () => productSamples[0]?.finish ?? profile.recommendedFinish,
   );
   const [backdrop, setBackdrop] = useState<StudioBackdrop>('studio-paper');
   const [openAmount, setOpenAmount] = useState<number>(0);
   const [isFlippingAllPages, setIsFlippingAllPages] = useState<boolean>(false);
   const [calendarAccentColor, setCalendarAccentColor] = useState<string>(
-    () =>
-      getSampleMockupsForProduct(product.id, dimensions)[0]?.accentColor ??
-      '#D8006C',
+    () => productSamples[0]?.accentColor ?? '#D8006C',
+  );
+  const [calendarMonthPhotos, setCalendarMonthPhotos] = useState<(string | null)[]>(
+    () => Array(12).fill(null),
   );
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
@@ -254,9 +260,10 @@ export function Mockup3DStudio({
       ? faceArtworks[validFaceIds[0] ?? 'front']
       : faceArtworks[effectiveTargetFace];
 
-  const hasAnyCustomPhoto = ALL_SIX_FACES.some(
-    (faceId) => faceArtworks[faceId].imageDataUrl !== null,
-  );
+  const customMonthPhotosCount = calendarMonthPhotos.filter(Boolean).length;
+  const hasAnyCustomPhoto =
+    ALL_SIX_FACES.some((faceId) => faceArtworks[faceId].imageDataUrl !== null) ||
+    customMonthPhotosCount > 0;
 
   const isCalendarProduct =
     profile.archetype === 'desk-calendar' || profile.archetype === 'wall-calendar';
@@ -308,9 +315,11 @@ export function Mockup3DStudio({
     if (recommendedSize) {
       const recDims = parseDimensionsMm(recommendedSize.mm, profile.archetype);
       const matched =
-        getSampleMockupsForProduct(product.id, recDims).find(
-          (s) => s.id === sample.id,
-        ) ?? sample;
+        getSampleMockupsForProduct(
+          product.id,
+          recDims,
+          artworkOrientation,
+        ).find((s) => s.id === sample.id) ?? sample;
       setFaceArtworks(buildFaceMapFromSample(matched));
       onSelectSize(product.id, recommendedSize.id);
     } else {
@@ -325,6 +334,7 @@ export function Mockup3DStudio({
     targetProductName: string,
     targetSizeLabel: string,
     targetDimensions: ReturnType<typeof parseDimensionsMm>,
+    targetOrientation: ArtworkOrientation = artworkOrientation,
   ) => {
     setIsComposingWrap(true);
     try {
@@ -335,6 +345,7 @@ export function Mockup3DStudio({
         targetProductName,
         targetSizeLabel,
         targetDimensions,
+        targetOrientation,
       );
       setFaceArtworks(faceMap);
       setCalendarAccentColor(palette.accentHex);
@@ -343,6 +354,62 @@ export function Mockup3DStudio({
     } finally {
       setIsComposingWrap(false);
     }
+  };
+
+  const handleOrientationChange = (nextOrientation: ArtworkOrientation) => {
+    setArtworkOrientation(nextOrientation);
+    if (sourcePhotoUrl) {
+      void composeSixSidesFromOnePhoto(
+        sourcePhotoUrl,
+        product.id,
+        profile.archetype,
+        product.name,
+        formatMockupDimensions(activeSize, unit),
+        dimensions,
+        nextOrientation,
+      );
+      return;
+    }
+
+    if (activeSampleId) {
+      const updatedSample = getSampleMockupsForProduct(
+        product.id,
+        dimensions,
+        nextOrientation,
+      ).find((s) => s.id === activeSampleId);
+      if (updatedSample) {
+        setFaceArtworks(buildFaceMapFromSample(updatedSample));
+      }
+      return;
+    }
+
+    const targets: BoxFaceId[] =
+      effectiveTargetFace === 'all' ? ALL_SIX_FACES : [effectiveTargetFace];
+    targets.forEach((faceId) => {
+      const url = faceArtworks[faceId]?.imageDataUrl;
+      if (!url) return;
+      const probe = new Image();
+      probe.onload = () => {
+        const naturalIsHoriz = probe.naturalWidth > probe.naturalHeight * 1.04;
+        const naturalIsVert = probe.naturalHeight > probe.naturalWidth * 1.04;
+        const targetRot = naturalIsHoriz
+          ? nextOrientation === 'horizontal'
+            ? 0
+            : 90
+          : naturalIsVert
+            ? nextOrientation === 'vertical'
+              ? 0
+              : 90
+            : nextOrientation === 'vertical'
+              ? 90
+              : 0;
+        setFaceArtworks((prev) => ({
+          ...prev,
+          [faceId]: { ...prev[faceId], rotationDeg: targetRot },
+        }));
+      };
+      probe.src = url;
+    });
   };
 
   const handleProductChange = (nextProductId: string) => {
@@ -357,9 +424,19 @@ export function Mockup3DStudio({
     setIsFlippingAllPages(false);
     setTargetFace('all');
 
+    const nextIsCalendar =
+      nextProfile.archetype === 'desk-calendar' ||
+      nextProfile.archetype === 'wall-calendar';
+    if (!isCalendarProduct || !nextIsCalendar) {
+      setCalendarMonthPhotos(Array(12).fill(null));
+    }
+
     const nextDims = firstSize
       ? parseDimensionsMm(firstSize.mm, nextProfile.archetype)
       : dimensions;
+    const nextOrientation: ArtworkOrientation =
+      nextDims.width >= nextDims.height ? 'horizontal' : 'vertical';
+    setArtworkOrientation(nextOrientation);
 
     if (sourcePhotoUrl) {
       const sizeStr = firstSize
@@ -372,12 +449,17 @@ export function Mockup3DStudio({
         nextProduct.name,
         sizeStr,
         nextDims,
+        nextOrientation,
       );
       setFinish(nextProfile.recommendedFinish);
       return;
     }
 
-    const nextSamples = getSampleMockupsForProduct(nextProductId, nextDims);
+    const nextSamples = getSampleMockupsForProduct(
+      nextProductId,
+      nextDims,
+      nextOrientation,
+    );
     if (nextSamples[0]) {
       setActiveSampleId(nextSamples[0].id);
       setCalendarAccentColor(nextSamples[0].accentColor);
@@ -406,14 +488,17 @@ export function Mockup3DStudio({
         product.name,
         formatMockupDimensions(chosenSize, unit),
         nextDims,
+        artworkOrientation,
       );
       return;
     }
 
     if (activeSampleId) {
-      const updatedSample = getSampleMockupsForProduct(product.id, nextDims).find(
-        (s) => s.id === activeSampleId,
-      );
+      const updatedSample = getSampleMockupsForProduct(
+        product.id,
+        nextDims,
+        artworkOrientation,
+      ).find((s) => s.id === activeSampleId);
       if (updatedSample) {
         setFaceArtworks(buildFaceMapFromSample(updatedSample));
       }
@@ -443,6 +528,7 @@ export function Mockup3DStudio({
         product.name,
         formatMockupDimensions(activeSize, unit),
         dimensions,
+        artworkOrientation,
       );
       return;
     }
@@ -451,7 +537,7 @@ export function Mockup3DStudio({
     updateFaces((cfg) => ({
       ...cfg,
       imageDataUrl: dataUrl,
-      fit: 'cover',
+      fit: isCalendarProduct ? 'contain' : 'cover',
       scale: 1,
       offsetX: 0,
       offsetY: 0,
@@ -469,6 +555,7 @@ export function Mockup3DStudio({
       product.name,
       formatMockupDimensions(activeSize, unit),
       dimensions,
+      artworkOrientation,
     );
   };
 
@@ -478,7 +565,8 @@ export function Mockup3DStudio({
     );
     if (fileArray.length === 0) return;
 
-    fileArray.forEach((file, index) => {
+    const assignCalendarMulti = isCalendarProduct && fileArray.length > 1;
+    fileArray.slice(0, 12).forEach((file, index) => {
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result !== 'string') return;
@@ -488,13 +576,87 @@ export function Mockup3DStudio({
           name: file.name,
           dataUrl,
         };
-        setUploadedPhotos((prev) => [item, ...prev.slice(0, 7)]);
+        setUploadedPhotos((prev) => [item, ...prev.slice(0, 11)]);
+        if (assignCalendarMulti) {
+          setCalendarMonthPhotos((prev) => {
+            const next = [...prev];
+            next[index] = dataUrl;
+            return next;
+          });
+        }
         if (index === 0) {
           applyPhotoDataUrl(dataUrl);
         }
       };
       reader.readAsDataURL(file);
     });
+  };
+
+  const readCalendarMultiFiles = (files: FileList | File[]) => {
+    const fileArray = Array.from(files)
+      .filter((f) => f.type.startsWith('image/'))
+      .slice(0, 12);
+    if (fileArray.length === 0) return;
+
+    fileArray.forEach((file, index) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') return;
+        const dataUrl = reader.result;
+        setCalendarMonthPhotos((prev) => {
+          const next = [...prev];
+          next[index] = dataUrl;
+          return next;
+        });
+        setUploadedPhotos((prev) => [
+          {
+            id: `${Date.now()}-cal-${index}-${file.name}`,
+            name: file.name,
+            dataUrl,
+          },
+          ...prev.slice(0, 11),
+        ]);
+        if (index === 0) {
+          setIsFlippingAllPages(false);
+          setOpenAmount(0);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const readSingleCalendarMonthFile = (
+    files: FileList | File[],
+    monthIdx: number,
+  ) => {
+    const file = Array.from(files).find((f) => f.type.startsWith('image/'));
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const dataUrl = reader.result;
+      setCalendarMonthPhotos((prev) => {
+        const next = [...prev];
+        next[monthIdx] = dataUrl;
+        return next;
+      });
+      setUploadedPhotos((prev) => [
+        {
+          id: `${Date.now()}-cal-m${monthIdx}-${file.name}`,
+          name: file.name,
+          dataUrl,
+        },
+        ...prev.slice(0, 11),
+      ]);
+      setIsFlippingAllPages(false);
+      setOpenAmount(monthIdx / 11);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const triggerCalendarMonthUpload = (monthIdx: number) => {
+    pendingCalendarMonthRef.current = monthIdx;
+    calendarMonthFileInputRef.current?.click();
   };
 
   const triggerPreset = (preset: CameraPreset) => {
@@ -520,6 +682,7 @@ export function Mockup3DStudio({
     setActiveSampleId(null);
     setSourcePhotoUrl(null);
     setCalendarAccentColor('#D8006C');
+    setCalendarMonthPhotos(Array(12).fill(null));
     setTargetFace('all');
     setFaceArtworks(createInitialFaceMap(profile.defaultBoxColor));
     setFinish(profile.recommendedFinish);
@@ -725,6 +888,8 @@ export function Mockup3DStudio({
               cameraPresetSignal={cameraPresetSignal}
               calendarAccentColor={calendarAccentColor}
               isPrecomposedCalendarFront={Boolean(activeSampleId || sourcePhotoUrl)}
+              calendarMonthPhotos={isCalendarProduct ? calendarMonthPhotos : undefined}
+              artworkOrientation={artworkOrientation}
               onWebGLError={setWebglError}
             />
           )}
@@ -1073,7 +1238,7 @@ export function Mockup3DStudio({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="calendar-prev-month-btn"
@@ -1106,6 +1271,20 @@ export function Mockup3DStudio({
 
                 <button
                   type="button"
+                  data-testid="calendar-active-month-upload-btn"
+                  onClick={() => triggerCalendarMonthUpload(activeCalendarMonthIndex)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#111318]/18 dark:border-[#FAF8F4]/20 bg-white dark:bg-[#181B22] text-[#111318] dark:text-[#FAF8F4] hover:border-[#D8006C] hover:text-[#D8006C] font-mono-tech text-[10px] font-semibold uppercase cursor-pointer"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-[#D8006C]" />
+                  <span>
+                    {calendarMonthPhotos[activeCalendarMonthIndex]
+                      ? `Change ${activeCalendarMonth.shortName}`
+                      : `Set ${activeCalendarMonth.shortName} Photo`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   data-testid="calendar-flip-all-btn"
                   onClick={() => setIsFlippingAllPages((prev) => !prev)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 border font-mono-tech text-[10px] font-semibold uppercase tracking-[0.1em] transition-colors cursor-pointer ${
@@ -1127,6 +1306,7 @@ export function Mockup3DStudio({
             <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
               {CALENDAR_2026_MONTHS.map((m) => {
                 const isActive = m.index === activeCalendarMonthIndex;
+                const hasMonthPhoto = Boolean(calendarMonthPhotos[m.index]);
                 return (
                   <button
                     key={m.shortName}
@@ -1136,13 +1316,21 @@ export function Mockup3DStudio({
                       setIsFlippingAllPages(false);
                       setOpenAmount(m.index / 11);
                     }}
-                    className={`py-1.5 border font-mono-tech text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer ${
+                    className={`relative py-1.5 border font-mono-tech text-[10px] font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-[#D8006C] text-white border-[#D8006C]'
                         : 'bg-white dark:bg-[#181B22] text-[#111318] dark:text-[#FAF8F4] border-[#111318]/15 dark:border-[#FAF8F4]/18 hover:border-[#D8006C] hover:text-[#D8006C]'
                     }`}
                   >
                     {m.shortName}
+                    {hasMonthPhoto && (
+                      <span
+                        className={`block w-1.5 h-1.5 mx-auto mt-0.5 rounded-full ${
+                          isActive ? 'bg-white' : 'bg-[#00A8E8]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -1400,6 +1588,7 @@ export function Mockup3DStudio({
                     product.name,
                     formatMockupDimensions(activeSize, unit),
                     dimensions,
+                    artworkOrientation,
                   );
                 }
               }}
@@ -1439,6 +1628,79 @@ export function Mockup3DStudio({
                 Customize Front, Back, Left, Right, Top or Base
               </div>
             </button>
+          </div>
+
+          {/* Artwork Orientation Switch (Horizontal / Vertical) */}
+          <div data-testid="artwork-orientation-control">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#525866] dark:text-[#9CA3AF]">
+                Artwork Orientation
+              </span>
+              <span className="font-mono-tech text-[10px] font-semibold uppercase text-[#D8006C]">
+                {artworkOrientation === 'horizontal' ? 'Landscape' : 'Portrait'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-testid="artwork-orientation-horizontal"
+                aria-pressed={artworkOrientation === 'horizontal'}
+                onClick={() => handleOrientationChange('horizontal')}
+                className={`inline-flex items-center justify-center gap-2 px-3 py-2 border font-mono-tech text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                  artworkOrientation === 'horizontal'
+                    ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#FAF8F4] dark:text-[#111318] dark:border-[#FAF8F4]'
+                    : 'bg-[#FAF8F4] dark:bg-[#14171E] text-[#111318] dark:text-[#FAF8F4] border-[#111318]/15 dark:border-[#FAF8F4]/15 hover:border-[#D8006C]'
+                }`}
+              >
+                <svg
+                  className="w-4 h-3.5 shrink-0"
+                  viewBox="0 0 18 14"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="1"
+                    y="2"
+                    width="16"
+                    height="10"
+                    rx="1"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                </svg>
+                <span>Horizontal</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="artwork-orientation-vertical"
+                aria-pressed={artworkOrientation === 'vertical'}
+                onClick={() => handleOrientationChange('vertical')}
+                className={`inline-flex items-center justify-center gap-2 px-3 py-2 border font-mono-tech text-[10px] font-bold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                  artworkOrientation === 'vertical'
+                    ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#FAF8F4] dark:text-[#111318] dark:border-[#FAF8F4]'
+                    : 'bg-[#FAF8F4] dark:bg-[#14171E] text-[#111318] dark:text-[#FAF8F4] border-[#111318]/15 dark:border-[#FAF8F4]/15 hover:border-[#D8006C]'
+                }`}
+              >
+                <svg
+                  className="w-3.5 h-4 shrink-0"
+                  viewBox="0 0 14 18"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="2"
+                    y="1"
+                    width="10"
+                    height="16"
+                    rx="1"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  />
+                </svg>
+                <span>Vertical</span>
+              </button>
+            </div>
           </div>
 
           {/* 6-Side Face Pills */}
@@ -1531,7 +1793,9 @@ export function Mockup3DStudio({
             <p className="mt-1.5 text-xs font-semibold text-[#111318] dark:text-[#FAF8F4]">
               {isComposingWrap
                 ? 'Adjusting photo to Front, Back, Sides, Top & Bottom…'
-                : 'Upload 1 photo — builds all 6 box sides automatically'}
+                : isCalendarProduct
+                  ? 'Upload 1 photo for cover, or drop up to 12 for Jan–Dec'
+                  : 'Upload 1 photo — builds all 6 box sides automatically'}
             </p>
             <p className="mt-0.5 font-mono-tech text-[10px] text-[#525866] dark:text-[#9CA3AF]">
               {autoBuildSixSides && effectiveTargetFace === 'all'
@@ -1575,6 +1839,167 @@ export function Mockup3DStudio({
               )}
             </div>
           </div>
+
+          {/* 12 Monthly Photos Picker for Table & Wall Calendars */}
+          {isCalendarProduct && (
+            <div
+              data-testid="calendar-12-photos-panel"
+              className="pt-3 border-t border-[#111318]/12 dark:border-[#FAF8F4]/12 space-y-2.5"
+            >
+              <input
+                ref={calendarMultiFileInputRef}
+                data-testid="calendar-12-photos-multi-input"
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  if (e.target.files?.length) {
+                    readCalendarMultiFiles(e.target.files);
+                    e.target.value = '';
+                  }
+                }}
+              />
+              <input
+                ref={calendarMonthFileInputRef}
+                data-testid="calendar-month-single-input"
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  if (e.target.files?.length) {
+                    readSingleCalendarMonthFile(
+                      e.target.files,
+                      pendingCalendarMonthRef.current,
+                    );
+                    e.target.value = '';
+                  }
+                }}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.12em] text-[#111318] dark:text-[#FAF8F4]">
+                    12 Monthly Photos (Jan – Dec 2026)
+                  </div>
+                  <div className="font-mono-tech text-[10px] text-[#525866] dark:text-[#9CA3AF]">
+                    {customMonthPhotosCount} / 12 months custom · Click any month to add a unique photo
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="calendar-upload-all-12-btn"
+                    onClick={() => calendarMultiFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#111318] hover:bg-[#D8006C] text-white dark:bg-[#FAF8F4] dark:text-[#111318] dark:hover:bg-[#D8006C] dark:hover:text-white font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Upload 1–12</span>
+                  </button>
+                  {customMonthPhotosCount > 0 && (
+                    <button
+                      type="button"
+                      data-testid="calendar-clear-all-12-btn"
+                      onClick={() => setCalendarMonthPhotos(Array(12).fill(null))}
+                      className="inline-flex items-center gap-1 px-2 py-1.5 border border-[#111318]/18 dark:border-[#FAF8F4]/20 text-[#525866] dark:text-[#9CA3AF] hover:border-[#D8006C] hover:text-[#D8006C] font-mono-tech text-[10px] font-semibold uppercase cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Reset 12</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {CALENDAR_2026_MONTHS.map((m) => {
+                  const monthUrl = calendarMonthPhotos[m.index];
+                  const isActiveMonth = m.index === activeCalendarMonthIndex;
+                  const monthNum = String(m.index + 1).padStart(2, '0');
+                  return (
+                    <div
+                      key={m.shortName}
+                      data-testid={`calendar-month-slot-${m.index}`}
+                      className={`border flex flex-col overflow-hidden transition-colors ${
+                        isActiveMonth
+                          ? 'border-[#D8006C] ring-1 ring-[#D8006C]'
+                          : 'border-[#111318]/16 dark:border-[#FAF8F4]/18 hover:border-[#D8006C]'
+                      } bg-[#FAF8F4] dark:bg-[#14171E]`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFlippingAllPages(false);
+                          setOpenAmount(m.index / 11);
+                          if (!monthUrl) {
+                            triggerCalendarMonthUpload(m.index);
+                          }
+                        }}
+                        className="relative w-full aspect-[4/3] flex flex-col items-center justify-center overflow-hidden bg-white dark:bg-[#181B22] cursor-pointer"
+                        title={
+                          monthUrl
+                            ? `Jump to ${m.label} on 3D preview`
+                            : `Upload photo for ${m.label}`
+                        }
+                      >
+                        {monthUrl ? (
+                          <img
+                            src={monthUrl}
+                            alt={`${m.label} custom calendar photo`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="inline-flex flex-col items-center gap-0.5 text-[#525866] dark:text-[#9CA3AF]">
+                            <ImagePlus className="w-4 h-4 text-[#D8006C]" />
+                            <span className="font-mono-tech text-[9px] uppercase">
+                              Add
+                            </span>
+                          </span>
+                        )}
+                      </button>
+
+                      <div className="px-1.5 py-1 flex items-center justify-between gap-1 border-t border-[#111318]/10 dark:border-[#FAF8F4]/10">
+                        <button
+                          type="button"
+                          data-testid={`calendar-month-pick-${m.index}`}
+                          onClick={() => triggerCalendarMonthUpload(m.index)}
+                          className="font-mono-tech text-[9px] font-bold uppercase text-[#111318] dark:text-[#FAF8F4] hover:text-[#D8006C] truncate cursor-pointer text-left"
+                          title={`Choose photo for ${m.label}`}
+                        >
+                          {monthNum}·{m.shortName}
+                        </button>
+                        {monthUrl ? (
+                          <button
+                            type="button"
+                            data-testid={`calendar-month-clear-${m.index}`}
+                            aria-label={`Remove photo for ${m.label}`}
+                            onClick={() =>
+                              setCalendarMonthPhotos((prev) => {
+                                const next = [...prev];
+                                next[m.index] = null;
+                                return next;
+                              })
+                            }
+                            className="text-[#525866] hover:text-[#D8006C] cursor-pointer p-0.5 shrink-0"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Upload photo for ${m.label}`}
+                            onClick={() => triggerCalendarMonthUpload(m.index)}
+                            className="text-[#D8006C] cursor-pointer p-0.5 shrink-0"
+                          >
+                            <Upload className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* 6-Side Generated Faces Preview Strip (shown after custom upload or anytime user wants to inspect each panel) */}
           {uploadedPhotos.length > 0 && (

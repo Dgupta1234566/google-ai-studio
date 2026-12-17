@@ -1,4 +1,5 @@
 import React from 'react';
+import { MapPin } from 'lucide-react';
 import { CmykStrip } from './BrandMark';
 import { AppRoute } from './Navbar';
 
@@ -52,6 +53,17 @@ export function Footer({ onNavigate }: FooterProps) {
               Offset printing, monocartons, rigid boxes, corrugated packaging
               and promotional print — made to impress, built to last.
             </p>
+            <div className="mt-5 flex items-start gap-2.5 max-w-sm">
+              <span
+                className="mt-0.5 w-6 h-6 rounded-full bg-[#D8006C] text-white flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <MapPin className="w-3.5 h-3.5" strokeWidth={2.25} />
+              </span>
+              <address className="not-italic text-sm font-medium leading-snug text-[#FAF8F4]">
+                A-55, Basement, Naraina Industrial Area Phase 1, Naraina, Delhi - 110028
+              </address>
+            </div>
           </div>
 
           <div>
@@ -91,8 +103,10 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="pt-6 sm:pt-8 font-mono-tech text-[11px] uppercase tracking-[0.14em] sm:tracking-[0.16em] text-[#9CA3AF]">
-          © 2026 Excel Print and Packs Pvt. Ltd.. All rights reserved.
+        <div className="pt-6 sm:pt-8">
+          <div className="font-mono-tech text-[11px] uppercase tracking-[0.14em] sm:tracking-[0.16em] text-[#9CA3AF]">
+            © 2026 Excel Print and Packs Pvt. Ltd. All rights reserved.
+          </div>
         </div>
       </div>
     </footer>

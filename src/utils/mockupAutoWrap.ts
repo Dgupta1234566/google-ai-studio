@@ -1,5 +1,6 @@
 import {
   Archetype3D,
+  ArtworkOrientation,
   BoxFaceId,
   FaceArtworkMap,
   NormalizedBoxDimensions,
@@ -385,6 +386,7 @@ function renderTailoredSideCanvas(
   sizeLabel: string,
   aspect: number,
   useFramedFront = false,
+  artworkOrientation?: ArtworkOrientation,
 ): string {
   const safeAspect = Math.max(0.08, Math.min(10.0, aspect || 1));
   const base = 780;
@@ -416,17 +418,49 @@ function renderTailoredSideCanvas(
   if (archetype === 'desk-calendar' || archetype === 'wall-calendar') {
     if (faceId === 'front') {
       const photoH = Math.round(H * CALENDAR_TOP_ART_RATIO);
-      drawArtworkBox(
-        ctx,
-        img,
-        0,
-        0,
-        W,
-        photoH,
-        backgroundHex,
-        palette.isFramedLogo ? 'contain' : 'cover',
-        0.08,
-      );
+      const isCalVertical = artworkOrientation === 'vertical';
+      ctx.fillStyle = backgroundHex;
+      ctx.fillRect(0, 0, W, photoH);
+      const topBand = Math.max(8, Math.round(photoH * 0.095));
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, W, topBand);
+
+      const insetY = Math.max(6, Math.round(photoH * 0.05));
+      const availY = topBand + insetY;
+      const availH = Math.max(24, photoH - availY - insetY);
+
+      if (isCalVertical) {
+        const insetX = Math.max(12, Math.round(W * 0.1));
+        const maxW = Math.max(32, W - insetX * 2);
+        const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+        const boxAspect = maxW / Math.max(1, availH);
+        const rw = imgAspect > boxAspect ? maxW : availH * imgAspect;
+        const rh = imgAspect > boxAspect ? maxW / imgAspect : availH;
+        const rx = Math.round((W - rw) / 2);
+        const ry = Math.round(availY + (availH - rh) / 2);
+        const framePad = Math.max(4, Math.round(Math.min(W, photoH) * 0.015));
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(
+          rx - framePad,
+          ry - framePad,
+          Math.round(rw) + framePad * 2,
+          Math.round(rh) + framePad * 2,
+        );
+        ctx.drawImage(img, rx, ry, Math.round(rw), Math.round(rh));
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(
+          rx - framePad,
+          ry - framePad,
+          Math.round(rw) + framePad * 2,
+          Math.round(rh) + framePad * 2,
+        );
+      } else {
+        const insetX = Math.max(8, Math.round(W * 0.03));
+        const maxW = Math.max(32, W - insetX * 2);
+        drawCroppedArtworkThumb(ctx, img, insetX, availY, maxW, availH, 'contain');
+      }
       drawCanvasCalendar2026Month(ctx, 0, photoH, W, H - photoH, 0, accentHex, {
         footerTag: productName.toUpperCase(),
       });
@@ -609,17 +643,41 @@ function renderTailoredSideCanvas(
         ctx.fillRect(0, 0, W, topH);
         const bodyW = W - spineW - pad * 2;
         const bodyH = H - topH - footH - pad * 1.5;
-        drawArtworkBox(
-          ctx,
-          img,
-          spineW + pad,
-          topH + pad * 0.75,
-          bodyW,
-          bodyH,
-          backgroundHex,
-          'contain',
-          0.08,
-        );
+        if (artworkOrientation === 'horizontal') {
+          const leftBoxW = Math.round(bodyW * 0.44);
+          drawArtworkBox(
+            ctx,
+            img,
+            spineW + pad,
+            topH + pad * 0.75,
+            leftBoxW,
+            bodyH,
+            backgroundHex,
+            'contain',
+            0.06,
+          );
+          const tx = spineW + pad * 1.5 + leftBoxW;
+          const maxTw = W - tx - pad;
+          ctx.fillStyle = inkHex;
+          ctx.textAlign = 'left';
+          ctx.font = `900 ${Math.max(15, Math.round(unit * 0.075))}px Arial, sans-serif`;
+          ctx.fillText(productName.toUpperCase(), tx, topH + bodyH * 0.46, maxTw);
+          ctx.fillStyle = accentHex;
+          ctx.font = `700 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
+          ctx.fillText(sizeLabel.toUpperCase(), tx, topH + bodyH * 0.62, maxTw);
+        } else {
+          drawArtworkBox(
+            ctx,
+            img,
+            spineW + pad,
+            topH + pad * 0.75,
+            bodyW,
+            bodyH,
+            backgroundHex,
+            'contain',
+            0.08,
+          );
+        }
         ctx.fillStyle = inkHex;
         ctx.fillRect(spineW, H - footH, W - spineW, footH);
         ctx.fillStyle = backgroundHex;
@@ -1305,174 +1363,70 @@ function renderTailoredSideCanvas(
     return c.toDataURL('image/png');
   }
 
-  // --- 6B-SHRINK. HEAT-SHRUNK CONTOURED SLEEVE BOTTLE (Neck tamper tear strip + body wrap) ---
+  // --- 6B-SHRINK. INDUSTRIAL LDPE / POF SHRINK FILM ROLLS (Pure Clean Glossy Film + Kraft Core, Zero Text) ---
   if (archetype === 'shrink-sleeve') {
-    const neckH = Math.round(H * 0.12);
-    const footH = Math.round(H * 0.10);
-    if (faceId === 'front') {
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(0, 0, W, neckH);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'center';
-      ctx.font = `700 ${Math.max(11, Math.round(neckH * 0.34))}px monospace`;
-      ctx.fillText('TAMPER SEAL · TEAR STRIP', W / 2, neckH * 0.62, W - pad * 1.4);
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      ctx.moveTo(0, neckH);
-      ctx.lineTo(W, neckH);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      drawArtworkBox(
-        ctx,
-        img,
-        0,
-        neckH,
-        W,
-        H - neckH - footH,
-        backgroundHex,
-        palette.isFramedLogo ? 'contain' : 'cover',
-        0.07,
-      );
-
-      ctx.fillStyle = inkHex;
-      ctx.fillRect(0, H - footH, W, footH);
-      ctx.fillStyle = backgroundHex;
-      ctx.font = `700 ${Math.max(11, Math.round(footH * 0.42))}px monospace`;
-      ctx.fillText(sizeLabel.toUpperCase(), W / 2, H - footH * 0.35, W - pad * 1.6);
-      return c.toDataURL('image/png');
-    }
-    if (faceId === 'back') {
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(0, 0, W, neckH);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'center';
-      ctx.font = `700 ${Math.max(10, Math.round(neckH * 0.32))}px monospace`;
-      ctx.fillText('PULL UP ALONG PERFORATION', W / 2, neckH * 0.62, W - pad * 1.4);
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      ctx.moveTo(0, neckH);
-      ctx.lineTo(W, neckH);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const heroH = Math.round(H * 0.22);
-      drawArtworkBox(ctx, img, pad, neckH + pad * 0.4, W - pad * 2, heroH, backgroundHex, 'contain', 0.08);
-
-      const txY = neckH + heroH + pad * 1.2;
-      ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
-      ctx.font = `800 ${Math.max(13, Math.round(unit * 0.068))}px Arial, sans-serif`;
-      ctx.fillText('CONTENTS & SPECS', pad, txY, W - pad * 2);
-
-      ctx.fillStyle = mutedInk;
-      ctx.font = `600 ${Math.max(10, Math.round(unit * 0.044))}px monospace`;
-      ctx.fillText(`• ${productName.toUpperCase()}`, pad, txY + unit * 0.085, W - pad * 2);
-      ctx.fillText(`• ${sizeLabel.toUpperCase()}`, pad, txY + unit * 0.16, W - pad * 2);
-      ctx.fillText('• PETG HIGH-SHRINK SLEEVE', pad, txY + unit * 0.23, W - pad * 2);
-
-      const barH = Math.round(H * 0.14);
-      drawBarcode(ctx, pad, H - footH - pad * 0.7 - barH, W - pad * 2, barH, backgroundHex);
-
-      ctx.fillStyle = inkHex;
-      ctx.fillRect(0, H - footH, W, footH);
-      ctx.fillStyle = backgroundHex;
-      ctx.textAlign = 'center';
-      ctx.font = `700 ${Math.max(10, Math.round(footH * 0.42))}px monospace`;
-      ctx.fillText('PVC / PETG · RECYCLABLE', W / 2, H - footH * 0.35, W - pad * 1.6);
-      return c.toDataURL('image/png');
-    }
-    if (faceId === 'left' || faceId === 'right') {
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(0, 0, W, neckH);
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 6]);
-      ctx.beginPath();
-      ctx.moveTo(0, neckH);
-      ctx.lineTo(W, neckH);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const leftClear = faceId === 'left' ? Math.round(W * 0.16) : pad;
-      const heroH = Math.round(H * 0.36);
-      drawArtworkBox(ctx, img, leftClear, neckH + pad * 0.5, W - leftClear - pad, heroH, backgroundHex, 'contain', 0.08);
-
-      if (faceId === 'left') {
-        ctx.strokeStyle = accentHex;
-        ctx.lineWidth = 3;
-        ctx.setLineDash([10, 6]);
-        ctx.beginPath();
-        ctx.moveTo(W * 0.12, 0);
-        ctx.lineTo(W * 0.12, H);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
-      ctx.fillStyle = accentHex;
-      ctx.textAlign = 'center';
-      ctx.font = `800 ${Math.max(12, Math.round(unit * 0.065))}px Arial, sans-serif`;
-      ctx.fillText(
-        faceId === 'left' ? 'TEAR PERFORATION' : 'CONTOURED SHOULDER FIT',
-        (leftClear + W - pad) / 2,
-        neckH + heroH + pad * 1.45,
-        W - leftClear - pad * 1.4,
-      );
-      ctx.fillStyle = inkHex;
-      ctx.font = `900 ${Math.max(13, Math.round(unit * 0.078))}px Arial, sans-serif`;
-      ctx.fillText(
-        productName.toUpperCase(),
-        (leftClear + W - pad) / 2,
-        neckH + heroH + pad * 2.25,
-        W - leftClear - pad * 1.4,
-      );
-
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(0, H - footH, W, footH);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 ${Math.max(10, Math.round(footH * 0.42))}px monospace`;
-      ctx.fillText(sizeLabel.toUpperCase(), W / 2, H - footH * 0.35, W - pad * 1.6);
-      return c.toDataURL('image/png');
-    }
-    if (faceId === 'top') {
+    const filmBase = '#F4F7FA';
+    if (faceId === 'top' || faceId === 'bottom') {
       const minSide = Math.min(W, H);
-      ctx.fillStyle = '#181B22';
+      ctx.fillStyle = '#F6F7F9';
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 14;
+      const cx = W / 2;
+      const cy = H / 2;
+      const outerR = minSide * 0.41;
+      const grad = ctx.createRadialGradient(cx, cy, outerR * 0.12, cx, cy, outerR);
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.65, filmBase);
+      grad.addColorStop(1, '#D3DCE6');
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(W / 2, H / 2, minSide * 0.41, 0, Math.PI * 2);
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#B8C2CE';
+      ctx.lineWidth = 3;
       ctx.stroke();
-      drawCircularLogoBadge(ctx, img, W / 2, H * 0.38, minSide * 0.145, backgroundHex, accentHex);
-      ctx.fillStyle = '#FAF8F4';
-      ctx.textAlign = 'center';
-      ctx.font = `900 ${Math.max(16, Math.round(unit * 0.065))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), W / 2, H * 0.62, W * 0.62);
-      ctx.fillStyle = accentHex;
-      ctx.font = `700 ${Math.max(11, Math.round(unit * 0.038))}px monospace`;
-      ctx.fillText('SEALED CAP CREST', W / 2, H * 0.71, W * 0.62);
+
+      for (let i = 1; i <= 6; i++) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR * (0.42 + i * 0.085), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#8C6038';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3D2612';
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR * 0.27, 0, Math.PI * 2);
+      ctx.fill();
       return c.toDataURL('image/png');
     }
-    // Bottom punt disc
-    const minSide = Math.min(W, H);
-    ctx.fillStyle = '#D5E4ED';
+
+    // Pure clean wound film gradient panel matching the glossy LDPE roll body
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, '#CFD6DF');
+    g.addColorStop(0.28, '#F6F9FC');
+    g.addColorStop(0.55, '#FFFFFF');
+    g.addColorStop(0.82, filmBase);
+    g.addColorStop(1, '#C4CDD8');
+    ctx.fillStyle = '#F6F7F9';
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#111318';
-    ctx.lineWidth = 8;
+
+    const padX = Math.round(W * 0.14);
+    const padY = Math.round(H * 0.14);
+    const rollW = W - padX * 2;
+    const rollH = H - padY * 2;
+    const coreW = Math.round(rollW * 0.30);
+    ctx.fillStyle = '#8C6038';
+    ctx.fillRect(Math.round((W - coreW) / 2), padY - Math.round(H * 0.045), coreW, Math.round(H * 0.06));
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#BCC6D2';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(W / 2, H / 2, minSide * 0.43, 0, Math.PI * 2);
+    ctx.roundRect(padX, padY, rollW, rollH, 16);
+    ctx.fill();
     ctx.stroke();
-    drawCircularLogoBadge(ctx, img, W / 2, H * 0.38, minSide * 0.14, backgroundHex, accentHex);
-    ctx.fillStyle = '#111318';
-    ctx.textAlign = 'center';
-    ctx.font = `700 ${Math.max(13, Math.round(unit * 0.044))}px monospace`;
-    ctx.fillText('PET 01 · LOT EP-26', W / 2, H * 0.61, W * 0.68);
-    ctx.fillStyle = accentHex;
-    ctx.fillText('HEAT-CRIMP BASE SEAL', W / 2, H * 0.70, W * 0.68);
     return c.toDataURL('image/png');
   }
 
@@ -1845,7 +1799,21 @@ function renderTailoredSideCanvas(
       }
       const safeY = isRigid ? Math.max(topH + pad * 0.4, lidSeamY + pad * 0.3) : topH + pad * 0.5;
       const bodyH = Math.max(40, H - footH - safeY - pad * 0.5);
-      drawArtworkBox(ctx, img, pad, safeY, W - pad * 2, bodyH, backgroundHex, 'contain', 0.07);
+      if (artworkOrientation === 'horizontal') {
+        const leftW = Math.round((W - pad * 2) * 0.42);
+        drawArtworkBox(ctx, img, pad, safeY, leftW, bodyH, backgroundHex, 'contain', 0.06);
+        const tx = pad * 1.5 + leftW;
+        const maxTw = W - tx - pad;
+        ctx.fillStyle = inkHex;
+        ctx.textAlign = 'left';
+        ctx.font = `900 ${Math.max(15, Math.round(Math.min(unit * 0.095, bodyH * 0.28)))}px Arial, sans-serif`;
+        ctx.fillText(productName.toUpperCase(), tx, safeY + bodyH * 0.46, maxTw);
+        ctx.fillStyle = accentHex;
+        ctx.font = `700 ${Math.max(11, Math.round(Math.min(unit * 0.050, bodyH * 0.16)))}px monospace`;
+        ctx.fillText(sizeLabel.toUpperCase(), tx, safeY + bodyH * 0.68, maxTw);
+      } else {
+        drawArtworkBox(ctx, img, pad, safeY, W - pad * 2, bodyH, backgroundHex, 'contain', 0.07);
+      }
 
       ctx.fillStyle = inkHex;
       ctx.fillRect(0, H - footH, W, footH);
@@ -2178,6 +2146,7 @@ export async function buildFullSixSideMockupFromPhoto(
   productName: string,
   sizeLabel: string,
   dimensions?: NormalizedBoxDimensions,
+  artworkOrientation?: ArtworkOrientation,
 ): Promise<{ faceMap: FaceArtworkMap; palette: ExtractedPhotoPalette }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
@@ -2206,6 +2175,15 @@ export async function buildFullSixSideMockupFromPhoto(
     archetype === 'carry-bag' ||
     archetype === 'dangler-drop';
 
+  const rawFrontIsHorizontal = img.naturalWidth >= img.naturalHeight;
+  const frontRotationDeg =
+    !needsCustomFront &&
+    artworkOrientation &&
+    ((artworkOrientation === 'horizontal' && !rawFrontIsHorizontal) ||
+      (artworkOrientation === 'vertical' && rawFrontIsHorizontal))
+      ? 90
+      : 0;
+
   const makeFace = (faceId: BoxFaceId) => ({
     imageDataUrl:
       faceId === 'front' && !needsCustomFront
@@ -2220,12 +2198,13 @@ export async function buildFullSixSideMockupFromPhoto(
             sizeLabel,
             faceAspects[faceId] || 1,
             useFramedFront,
+            artworkOrientation,
           ),
     fit: 'cover' as const,
     scale: 1,
     offsetX: 0,
     offsetY: 0,
-    rotationDeg: 0,
+    rotationDeg: faceId === 'front' ? frontRotationDeg : 0,
     backgroundColor: palette.backgroundHex,
   });
 

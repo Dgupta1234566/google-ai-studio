@@ -12,6 +12,8 @@ export type MaterialFinish = 'matte' | 'gloss' | 'kraft' | 'metpet';
 
 export type StudioBackdrop = 'studio-paper' | 'pure-white' | 'charcoal';
 
+export type ArtworkOrientation = 'horizontal' | 'vertical';
+
 export type Archetype3D =
   | 'monocarton'
   | 'rigid-box'
@@ -181,6 +183,15 @@ const CYLINDER_SIX_FACES: EditableFaceMeta[] = [
   { id: 'bottom', label: 'Base Seal', shortLabel: 'Bottom', hint: 'Base lot & batch code' },
 ];
 
+const SHRINK_ROLL_SIX_FACES: EditableFaceMeta[] = [
+  { id: 'front', label: 'Front Cluster', shortLabel: 'Front', hint: 'High-clarity wound film rolls' },
+  { id: 'back', label: 'Back View', shortLabel: 'Back', hint: 'Reverse cylindrical film gloss' },
+  { id: 'left', label: 'Left Core End', shortLabel: 'Left', hint: 'Horizontal roll & kraft core' },
+  { id: 'right', label: 'Right Tall Roll', shortLabel: 'Right', hint: 'Standing roll film sheen' },
+  { id: 'top', label: 'Top Cores', shortLabel: 'Top', hint: 'Concentric film layers & kraft core' },
+  { id: 'bottom', label: 'Base Rings', shortLabel: 'Bottom', hint: 'Bottom film rings & kraft cores' },
+];
+
 const TAG_SIX_FACES: EditableFaceMeta[] = [
   { id: 'front', label: 'Tag Front', shortLabel: 'Front', hint: 'Primary hang tag design' },
   { id: 'back', label: 'Tag Back', shortLabel: 'Back', hint: 'Care icons, price & barcode' },
@@ -330,9 +341,9 @@ export const MOCKUP_3D_PROFILES: Mockup3DProfile[] = [
     productId: 'shrink-film',
     archetype: 'shrink-sleeve',
     supportsOpen: true,
-    openLabel: 'Highlight Sleeve',
-    editableFaces: CYLINDER_SIX_FACES,
-    defaultBoxColor: '#1E2D59',
+    openLabel: 'Spread Rolls',
+    editableFaces: SHRINK_ROLL_SIX_FACES,
+    defaultBoxColor: '#F4F7FA',
     recommendedFinish: 'gloss',
   },
   {
@@ -496,21 +507,12 @@ export function parseDimensionsMm(
     rawD = rawW;
     rawH = nums[1] || 160;
   } else if (archetype === 'shrink-sleeve') {
-    const isMeterRoll = /\d+(?:\.\d+)?\s*m\b/i.test(afterArrow) && !/mm/i.test(afterArrow.split('×').pop() || '');
-    if (isMeterRoll) {
-      rawW = 86;
-      rawH = 165;
-    } else if (nums.length >= 2 && nums[1] <= 75) {
-      // Neck tamper band showcase (still displayed on a tall proportioned necked bottle)
-      rawW = Math.max(70, Math.min(92, (nums[0] * 2) / Math.PI || 76));
-      rawH = 152;
-    } else {
-      // Layflat width * cut length -> real bottle outer diameter & height
-      const layflat = nums[0] || 140;
-      rawW = Math.max(72, Math.min(98, Math.round((layflat * 2) / Math.PI)));
-      rawH = Math.max(132, Math.min(180, nums[1] || 165));
-    }
-    rawD = rawW;
+    // Cluster of LDPE/POF wound shrink film rolls on brown kraft cardboard cores
+    const isShortBand = nums.length >= 2 && nums[1] <= 75 && /mm/i.test(afterArrow);
+    const isWideRoll = nums[0] >= 380;
+    rawW = 165;
+    rawH = isShortBand ? 106 : isWideRoll ? 126 : 120;
+    rawD = 128;
   } else if (archetype === 'tape-roll') {
     rawW = 115;
     rawD = 115;
@@ -718,17 +720,13 @@ export function getProductFaceAspects(
   }
 
   if (archetype === 'shrink-sleeve') {
-    // Full-body contoured sleeve from base heel through curved waist & shoulder up to tamper neck band
-    const midRadius = W * 0.43;
-    const sleeveArcHeight = H * 0.94;
-    const panelAspect = (Math.PI * 0.5 * midRadius) / sleeveArcHeight;
     return {
-      front: panelAspect,
-      back: panelAspect,
-      left: panelAspect,
-      right: panelAspect,
-      top: 1,
-      bottom: 1,
+      front: 1.35,
+      back: 1.35,
+      left: 1.05,
+      right: 1.05,
+      top: 1.25,
+      bottom: 1.25,
     };
   }
 
@@ -990,6 +988,7 @@ function buildSixSampleFaces(
   productId: string,
   archetype: Archetype3D,
   dimensions?: NormalizedBoxDimensions,
+  artworkOrientation?: ArtworkOrientation,
 ): Record<BoxFaceId, string> {
   const brand = esc(seed.brand);
   const sub = esc(seed.subtitle);
@@ -1014,13 +1013,21 @@ function buildSixSampleFaces(
   if (archetype === 'desk-calendar' || archetype === 'wall-calendar') {
     const isDesk = archetype === 'desk-calendar';
     const calTopH = Math.round(f.vh * CALENDAR_TOP_ART_RATIO);
+    const calFrontHorizontal = artworkOrientation
+      ? artworkOrientation === 'horizontal'
+      : f.vw / calTopH > 1.35;
+    const calHeaderInner = calFrontHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.25, calTopH * 0.56, Math.min(f.vw / 560, calTopH / 340) * 0.85)}
+         <text x="${(f.vw * 0.64).toFixed(1)}" y="${(calTopH * 0.52).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.085, f.vw * 0.48, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.64).toFixed(1)}" y="${(calTopH * 0.72).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.042, f.vw * 0.50)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, calTopH * 0.40, Math.min(f.vw / 520, calTopH / 380) * 0.72)}
+         <text x="${f.vw / 2}" y="${(calTopH * 0.72).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, Math.min(f.unit * 0.082, calTopH * 0.22), f.vw * 0.86, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${f.vw / 2}" y="${(calTopH * 0.89).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, Math.min(f.unit * 0.040, calTopH * 0.13), f.vw * 0.86)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="#FFFFFF"/>
       <rect x="0" y="0" width="${f.vw}" height="${calTopH}" fill="${bg}"/>
       <rect x="0" y="0" width="${f.vw}" height="${Math.round(calTopH * 0.14)}" fill="${accent}"/>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw * 0.25, calTopH * 0.56, Math.min(f.vw / 560, calTopH / 340) * 0.85)}
-      <text x="${(f.vw * 0.64).toFixed(1)}" y="${(calTopH * 0.52).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.085, f.vw * 0.48, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${(f.vw * 0.64).toFixed(1)}" y="${(calTopH * 0.72).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.042, f.vw * 0.50)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${calHeaderInner}
       ${renderSvgCalendar2026Month(0, calTopH, f.vw, f.vh - calTopH, 0, accent, '#111318')}
     </svg>`);
 
@@ -1116,13 +1123,20 @@ function buildSixSampleFaces(
   if (archetype === 'booklet') {
     const isDiary = productId === 'diary';
     const spineBandW = Math.round(f.vw * 0.055);
+    const bookHorizontal = artworkOrientation === 'horizontal';
+    const bookBodyW = f.vw - spineBandW;
+    const bookBodyInner = bookHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, spineBandW + bookBodyW * 0.24, f.vh * 0.49, Math.min(bookBodyW * 0.28 / 210, f.vh * 0.45 / 190) * 0.92)}
+         <text x="${(spineBandW + bookBodyW * 0.44).toFixed(1)}" y="${(f.vh * 0.47).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, bookBodyW * 0.50, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(spineBandW + bookBodyW * 0.44).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.045, bookBodyW * 0.50)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.53, f.vh * 0.36, Math.min(f.vw / 500, f.vh / 500) * 1.05)}
+         <text x="${(f.vw * 0.53).toFixed(1)}" y="${(f.vh * 0.68).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.76, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.53).toFixed(1)}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.045, f.vw * 0.76)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${spineBandW}" height="${f.vh}" fill="${accent}"/>
       <rect x="${spineBandW}" y="0" width="${f.vw - spineBandW}" height="${Math.round(f.vh * 0.09)}" fill="${accent}"/>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw * 0.53, f.vh * 0.36, Math.min(f.vw / 500, f.vh / 500) * 1.05)}
-      <text x="${(f.vw * 0.53).toFixed(1)}" y="${(f.vh * 0.68).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.76, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${(f.vw * 0.53).toFixed(1)}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.045, f.vw * 0.76)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${bookBodyInner}
       <rect x="0" y="${Math.round(f.vh * 0.89)}" width="${f.vw}" height="${Math.round(f.vh * 0.11)}" fill="${ink}"/>
       <text x="${(f.vw * 0.53).toFixed(1)}" y="${(f.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.042, f.vw * 0.82)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
@@ -1204,92 +1218,125 @@ function buildSixSampleFaces(
     return { front: band, right: sideBand, back: band, left: sideBand, top: ringFace, bottom: ringFace };
   }
 
-  // ── 5A. FULL-BODY CONTOURED SHRINK FILM SLEEVE ──────────────────────────
+  // ── 5A. INDUSTRIAL LDPE / POF SHRINK FILM ROLLS (Pure Clean Glossy Film + Kraft Core, Zero Text) ──
   if (archetype === 'shrink-sleeve') {
-    const neckH = Math.round(f.vh * 0.12);
-    const footH = Math.round(f.vh * 0.11);
-    const bodyTopY = Math.round(f.vh * 0.25);
+    const filmBase = seed.boxColor || '#F4F7FA';
+    const filmEdge = seed.accentColor || '#CFD8E3';
 
-    const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
-      <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
-      <rect x="0" y="0" width="${f.vw}" height="${neckH}" fill="${accent}"/>
-      <text x="${f.vw / 2}" y="${(neckH * 0.62).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('TAMPER SEAL · TEAR STRIP', neckH * 0.34, f.vw * 0.88)}" font-weight="bold" fill="#FFFFFF">TAMPER SEAL · TEAR STRIP</text>
-      <line x1="0" y1="${neckH}" x2="${f.vw}" y2="${neckH}" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10 6"/>
-      <line x1="0" y1="${bodyTopY}" x2="${f.vw}" y2="${bodyTopY}" stroke="${divider}" stroke-width="2"/>
-      <text x="${f.vw / 2}" y="${(neckH + (bodyTopY - neckH) * 0.62).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.84)}" font-weight="bold" fill="${accent}">${sub}</text>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.44, Math.min(f.vw / 380, f.vh / 520) * 0.92)}
-      <text x="${f.vw / 2}" y="${(f.vh * 0.69).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.115, f.vw * 0.86, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${f.vw / 2}" y="${(f.vh * 0.77).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('360° HEAT-SHRUNK WRAP', f.unit * 0.045, f.vw * 0.86)}" font-weight="bold" fill="${muted}">360° HEAT-SHRUNK WRAP</text>
-      <rect x="0" y="${f.vh - footH}" width="${f.vw}" height="${footH}" fill="${ink}"/>
-      <text x="${f.vw / 2}" y="${(f.vh - footH * 0.35).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.044, f.vw * 0.88)}" font-weight="bold" fill="${bg}">${badge}</text>
-    </svg>`);
+    const makeFilmRollTile = (view: 'cluster' | 'standing' | 'corering') => {
+      if (view === 'corering') {
+        return encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+          <defs>
+            <radialGradient id="coilG" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="55%" stop-color="${filmBase}"/>
+              <stop offset="100%" stop-color="${filmEdge}"/>
+            </radialGradient>
+          </defs>
+          <rect width="600" height="600" fill="#F6F7F9"/>
+          <circle cx="300" cy="300" r="245" fill="url(#coilG)" stroke="#B9C3CF" stroke-width="4"/>
+          <circle cx="300" cy="300" r="222" fill="none" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="1.8"/>
+          <circle cx="300" cy="300" r="198" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2"/>
+          <circle cx="300" cy="300" r="172" fill="none" stroke="#94A3B8" stroke-opacity="0.30" stroke-width="1.6"/>
+          <circle cx="300" cy="300" r="146" fill="none" stroke="#94A3B8" stroke-opacity="0.28" stroke-width="1.5"/>
+          <circle cx="300" cy="300" r="122" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="2"/>
+          <circle cx="300" cy="300" r="98" fill="#8C6038" stroke="#644122" stroke-width="6"/>
+          <circle cx="300" cy="300" r="76" fill="#3D2612" stroke="#A6784C" stroke-width="3"/>
+        </svg>`);
+      }
 
-    const back = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.vw} ${b.vh}">
-      <rect width="${b.vw}" height="${b.vh}" fill="${bg}"/>
-      <rect x="0" y="0" width="${b.vw}" height="${neckH}" fill="${accent}"/>
-      <text x="${b.vw / 2}" y="${(neckH * 0.62).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('PULL UP ALONG PERFORATION', neckH * 0.32, b.vw * 0.88)}" font-weight="bold" fill="#FFFFFF">PULL UP ALONG PERFORATION</text>
-      <line x1="0" y1="${neckH}" x2="${b.vw}" y2="${neckH}" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10 6"/>
-      ${renderMotifArt(seed.motif, accent, ink, b.vw / 2, b.vh * 0.21, Math.min(b.vw / 420, b.vh / 640) * 0.50)}
-      <text x="${b.vw / 2}" y="${(b.vh * 0.335).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize('NUTRITION & SPECS', b.unit * 0.068, b.vw * 0.84)}" font-weight="900" fill="${ink}">NUTRITION &amp; SPECS</text>
-      <line x1="${(b.vw * 0.08).toFixed(1)}" y1="${(b.vh * 0.365).toFixed(1)}" x2="${(b.vw * 0.92).toFixed(1)}" y2="${(b.vh * 0.365).toFixed(1)}" stroke="${accent}" stroke-width="2.5"/>
-      <text x="${Math.round(b.vw * 0.09)}" y="${(b.vh * 0.425).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(brand, b.unit * 0.052, b.vw * 0.82)}" font-weight="bold" fill="${ink}">${brand}</text>
-      <text x="${Math.round(b.vw * 0.09)}" y="${(b.vh * 0.485).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• PETG HIGH-SHRINK FILM', b.unit * 0.04, b.vw * 0.82)}" fill="${muted}">• PETG HIGH-SHRINK FILM</text>
-      <text x="${Math.round(b.vw * 0.09)}" y="${(b.vh * 0.545).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• 360° ROTOGRAVURE INK', b.unit * 0.04, b.vw * 0.82)}" fill="${muted}">• 360° ROTOGRAVURE INK</text>
-      <text x="${Math.round(b.vw * 0.09)}" y="${(b.vh * 0.605).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• EXCEL PRINT & PACKS', b.unit * 0.04, b.vw * 0.82)}" fill="${muted}">• EXCEL PRINT &amp; PACKS</text>
-      ${renderSvgBarcode(b.vw * 0.11, b.vh * 0.65, b.vw * 0.78, b.vh * 0.18, '8 904123 550891')}
-      <rect x="0" y="${b.vh - footH}" width="${b.vw}" height="${footH}" fill="${ink}"/>
-      <text x="${b.vw / 2}" y="${(b.vh - footH * 0.35).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('PVC / PETG · RECYCLABLE', b.unit * 0.042, b.vw * 0.88)}" font-weight="bold" fill="${bg}">PVC / PETG · RECYCLABLE</text>
-    </svg>`);
+      if (view === 'standing') {
+        return encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+          <defs>
+            <linearGradient id="rollCyl" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#CFD6DF"/>
+              <stop offset="28%" stop-color="#F7F9FC"/>
+              <stop offset="56%" stop-color="#FFFFFF"/>
+              <stop offset="82%" stop-color="${filmBase}"/>
+              <stop offset="100%" stop-color="#C5CED8"/>
+            </linearGradient>
+          </defs>
+          <rect width="600" height="600" fill="#F6F7F9"/>
+          <ellipse cx="300" cy="500" rx="146" ry="26" fill="rgba(17,19,24,0.12)"/>
+          <rect x="256" y="76" width="88" height="44" rx="4" fill="#8C6038"/>
+          <ellipse cx="300" cy="76" rx="44" ry="12" fill="#9E7147"/>
+          <ellipse cx="300" cy="76" rx="30" ry="7.5" fill="#3B2410"/>
+          <rect x="165" y="108" width="270" height="390" rx="18" fill="url(#rollCyl)" stroke="#C2CBD6" stroke-width="2"/>
+          <ellipse cx="300" cy="108" rx="135" ry="26" fill="${filmBase}" stroke="#C2CBD6" stroke-width="2"/>
+          <ellipse cx="300" cy="108" rx="92" ry="17" fill="none" stroke="#94A3B8" stroke-opacity="0.35" stroke-width="1.5"/>
+          <ellipse cx="300" cy="108" rx="44" ry="11" fill="#8C6038"/>
+          <ellipse cx="300" cy="108" rx="30" ry="7" fill="#3B2410"/>
+          <rect x="240" y="136" width="38" height="340" rx="12" fill="#FFFFFF" fill-opacity="0.45"/>
+        </svg>`);
+      }
 
-    const makeSleeveSide = (heading: string, detail: string, isPerforatedSeam: boolean) =>
-      encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l.vw} ${l.vh}">
-        <rect width="${l.vw}" height="${l.vh}" fill="${bg}"/>
-        <rect x="0" y="0" width="${l.vw}" height="${neckH}" fill="${accent}"/>
-        <line x1="0" y1="${neckH}" x2="${l.vw}" y2="${neckH}" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="10 6"/>
-        ${isPerforatedSeam ? `<line x1="${(l.vw * 0.12).toFixed(1)}" y1="0" x2="${(l.vw * 0.12).toFixed(1)}" y2="${l.vh}" stroke="${accent}" stroke-opacity="0.55" stroke-width="2.5" stroke-dasharray="9 6"/>` : ''}
-        ${renderMotifArt(seed.motif, accent, ink, l.vw * (isPerforatedSeam ? 0.54 : 0.50), l.vh * 0.255, Math.min(l.vw / 420, l.vh / 640) * 0.54)}
-        <text x="${l.vw / 2}" y="${(l.vh * 0.43).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(heading, l.unit * 0.068, l.vw * 0.82)}" font-weight="900" fill="${accent}">${esc(heading)}</text>
-        <text x="${l.vw / 2}" y="${(l.vh * 0.54).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, l.unit * 0.088, l.vw * 0.82)}" font-weight="900" fill="${ink}">${brand}</text>
-        <text x="${l.vw / 2}" y="${(l.vh * 0.63).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(detail, l.unit * 0.044, l.vw * 0.82)}" fill="${muted}">${esc(detail)}</text>
-        <rect x="0" y="${l.vh - footH}" width="${l.vw}" height="${footH}" fill="${accent}"/>
-        <text x="${l.vw / 2}" y="${(l.vh - footH * 0.35).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, l.unit * 0.042, l.vw * 0.86)}" font-weight="bold" fill="#FFFFFF">${badge}</text>
+      return encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 600">
+        <defs>
+          <linearGradient id="filmGloss" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#CFD6DF"/>
+            <stop offset="26%" stop-color="#F5F8FB"/>
+            <stop offset="52%" stop-color="#FFFFFF"/>
+            <stop offset="78%" stop-color="${filmBase}"/>
+            <stop offset="100%" stop-color="#C4CDD8"/>
+          </linearGradient>
+        </defs>
+        <rect width="780" height="600" fill="#F6F7F9"/>
+        <ellipse cx="390" cy="492" rx="305" ry="38" fill="rgba(17,19,24,0.09)"/>
+        <!-- Back Tall Roll -->
+        <rect x="362" y="102" width="160" height="342" rx="12" fill="url(#filmGloss)" stroke="#BFC8D3" stroke-width="1.8"/>
+        <ellipse cx="442" cy="102" rx="80" ry="16" fill="${filmBase}" stroke="#BFC8D3" stroke-width="1.5"/>
+        <ellipse cx="442" cy="96" rx="28" ry="8" fill="#8C6038"/>
+        <ellipse cx="442" cy="96" rx="18" ry="5" fill="#3D2612"/>
+        <!-- Front Right Tall Roll -->
+        <rect x="492" y="182" width="174" height="312" rx="12" fill="url(#filmGloss)" stroke="#BFC8D3" stroke-width="1.8"/>
+        <ellipse cx="579" cy="182" rx="87" ry="18" fill="${filmBase}" stroke="#BFC8D3" stroke-width="1.5"/>
+        <ellipse cx="579" cy="176" rx="30" ry="8.5" fill="#8C6038"/>
+        <ellipse cx="579" cy="176" rx="19" ry="5.5" fill="#3D2612"/>
+        <!-- Mid Left Roll -->
+        <rect x="148" y="218" width="166" height="220" rx="12" fill="url(#filmGloss)" stroke="#BFC8D3" stroke-width="1.8"/>
+        <ellipse cx="231" cy="218" rx="83" ry="17" fill="${filmBase}" stroke="#BFC8D3" stroke-width="1.5"/>
+        <ellipse cx="231" cy="212" rx="28" ry="8" fill="#8C6038"/>
+        <ellipse cx="231" cy="212" rx="18" ry="5" fill="#3D2612"/>
+        <!-- Front Center Short Roll -->
+        <rect x="278" y="308" width="184" height="176" rx="12" fill="url(#filmGloss)" stroke="#BFC8D3" stroke-width="1.8"/>
+        <ellipse cx="370" cy="308" rx="92" ry="18" fill="${filmBase}" stroke="#BFC8D3" stroke-width="1.5"/>
+        <ellipse cx="370" cy="302" rx="31" ry="8.5" fill="#8C6038"/>
+        <ellipse cx="370" cy="302" rx="20" ry="5.5" fill="#3D2612"/>
+        <!-- Horizontal Front Left Roll -->
+        <g transform="rotate(14 198 426)">
+          <rect x="86" y="346" width="212" height="156" rx="16" fill="url(#filmGloss)" stroke="#BFC8D3" stroke-width="1.8"/>
+          <ellipse cx="298" cy="424" rx="46" ry="78" fill="${filmBase}" stroke="#BFC8D3" stroke-width="1.8"/>
+          <ellipse cx="298" cy="424" rx="32" ry="56" fill="none" stroke="#94A3B8" stroke-opacity="0.38" stroke-width="1.5"/>
+          <ellipse cx="304" cy="424" rx="18" ry="30" fill="#8C6038"/>
+          <ellipse cx="306" cy="424" rx="12" ry="20" fill="#3D2612"/>
+        </g>
       </svg>`);
-
-    const capFace = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
-      <rect width="600" height="600" fill="#181B22"/>
-      <circle cx="300" cy="300" r="245" fill="${accent}" fill-opacity="0.22" stroke="${accent}" stroke-width="12"/>
-      ${renderMotifArt(seed.motif, accent, '#FAF8F4', 300, 205, 0.48)}
-      <text x="300" y="325" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, 42, 390)}" font-weight="900" fill="#FAF8F4">${brand}</text>
-      <text x="300" y="368" text-anchor="middle" font-family="monospace" font-size="20" font-weight="bold" fill="${accent}">SEALED CAP CREST</text>
-    </svg>`);
-
-    const puntBase = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
-      <rect width="600" height="600" fill="#D5E4ED"/>
-      <circle cx="300" cy="300" r="265" fill="none" stroke="${ink}" stroke-width="8"/>
-      <circle cx="300" cy="300" r="215" fill="none" stroke="${accent}" stroke-width="4" stroke-dasharray="10 6"/>
-      ${renderMotifArt(seed.motif, accent, '#111318', 300, 202, 0.42)}
-      <text x="300" y="308" text-anchor="middle" font-family="monospace" font-size="22" font-weight="bold" fill="#111318">PET 01 · LOT EP-26</text>
-      <text x="300" y="348" text-anchor="middle" font-family="monospace" font-size="18" fill="#334155">HEAT-CRIMP BASE SEAL</text>
-    </svg>`);
+    };
 
     return {
-      front,
-      back,
-      left: makeSleeveSide('TEAR PERFORATION', 'CONTOURED SHOULDER FIT', true),
-      right: makeSleeveSide('TAMPER EVIDENT', badge, false),
-      top: capFace,
-      bottom: puntBase,
+      front: makeFilmRollTile('cluster'),
+      back: makeFilmRollTile('cluster'),
+      left: makeFilmRollTile('standing'),
+      right: makeFilmRollTile('standing'),
+      top: makeFilmRollTile('corering'),
+      bottom: makeFilmRollTile('corering'),
     };
   }
 
   // ── 5B. CYLINDER CANNISTERS & WRAP LABEL BOTTLES ────────────────────────
   if (archetype === 'cannister' || archetype === 'label-bottle') {
+    const cylHorizontal = artworkOrientation === 'horizontal';
+    const cylInner = cylHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.24, f.vh * 0.48, Math.min((f.vw * 0.28) / 210, (f.vh * 0.52) / 200) * 0.95)}
+         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.11, f.vw * 0.52, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.59).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.052, f.vw * 0.52)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.34, Math.min(f.vw / 420, f.vh / 440) * 0.95)}
+         <text x="${f.vw / 2}" y="${(f.vh * 0.62).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.11, f.vw * 0.86, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${f.vw / 2}" y="${(f.vh * 0.72).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.055, f.vw * 0.86)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${f.vw}" height="${Math.round(f.vh * 0.10)}" fill="${accent}"/>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.34, Math.min(f.vw / 420, f.vh / 440) * 0.95)}
-      <text x="${f.vw / 2}" y="${(f.vh * 0.62).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.11, f.vw * 0.86, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${f.vw / 2}" y="${(f.vh * 0.72).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.055, f.vw * 0.86)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${cylInner}
       <rect x="0" y="${Math.round(f.vh * 0.86)}" width="${f.vw}" height="${Math.round(f.vh * 0.14)}" fill="${ink}"/>
       <text x="${f.vw / 2}" y="${(f.vh * 0.945).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.048, f.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
@@ -1349,13 +1396,19 @@ function buildSixSampleFaces(
 
   // ── 6A. CIRCULAR DIE-CUT CEILING DANGLER (Everything centered safely inside circle) ──
   if (archetype === 'dangler-drop') {
+    const danglerHorizontal = artworkOrientation === 'horizontal';
+    const danglerBody = danglerHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, 175, 290, 0.60)}
+         <text x="255" y="276" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, 40, 275, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="255" y="324" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, 19, 275)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, 300, 198, 0.72)}
+         <text x="300" y="340" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, 44, 395, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="300" y="390" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, 20, 355)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
       <rect width="600" height="600" fill="${bg}"/>
       <circle cx="300" cy="300" r="282" fill="none" stroke="${accent}" stroke-width="14"/>
       <circle cx="300" cy="300" r="260" fill="none" stroke="${accent}" stroke-opacity="0.34" stroke-width="3"/>
-      ${renderMotifArt(seed.motif, accent, ink, 300, 198, 0.72)}
-      <text x="300" y="340" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, 44, 395, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="300" y="390" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, 20, 355)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${danglerBody}
       <rect x="135" y="426" width="330" height="48" rx="24" fill="${ink}"/>
       <text x="300" y="456" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, 18, 290)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
@@ -1391,15 +1444,21 @@ function buildSixSampleFaces(
 
   // ── 6B. BOUTIQUE PAPER CARRY BAG (Flared faces, V-folded gussets, cuffs & folded base) ──
   if (archetype === 'carry-bag') {
+    const bagHorizontal = artworkOrientation === 'horizontal';
+    const bagBody = bagHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.25, f.vh * 0.48, Math.min((f.vw * 0.26) / 210, (f.vh * 0.48) / 200) * 0.90)}
+         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.48, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.48)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.40, Math.min(f.vw / 500, f.vh / 520) * 0.96)}
+         <text x="${f.vw / 2}" y="${(f.vh * 0.68).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.80, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${f.vw / 2}" y="${(f.vh * 0.77).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.80)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
       <line x1="0" y1="${(f.vh * 0.085).toFixed(1)}" x2="${f.vw}" y2="${(f.vh * 0.085).toFixed(1)}" stroke="${ink}" stroke-opacity="0.16" stroke-width="2"/>
       <rect x="${Math.round(f.vw * 0.06)}" y="${Math.round(f.vh * 0.12)}" width="${Math.round(f.vw * 0.88)}" height="${Math.round(f.vh * 0.72)}" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="3"/>
       <circle cx="${(f.vw * 0.28).toFixed(1)}" cy="${(f.vh * 0.048).toFixed(1)}" r="${Math.max(4, Math.round(f.unit * 0.014))}" fill="${ink}" fill-opacity="0.35"/>
       <circle cx="${(f.vw * 0.72).toFixed(1)}" cy="${(f.vh * 0.048).toFixed(1)}" r="${Math.max(4, Math.round(f.unit * 0.014))}" fill="${ink}" fill-opacity="0.35"/>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.40, Math.min(f.vw / 500, f.vh / 520) * 0.96)}
-      <text x="${f.vw / 2}" y="${(f.vh * 0.68).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.80, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${f.vw / 2}" y="${(f.vh * 0.77).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.80)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${bagBody}
       <rect x="0" y="${Math.round(f.vh * 0.90)}" width="${f.vw}" height="${Math.round(f.vh * 0.10)}" fill="${ink}"/>
       <text x="${f.vw / 2}" y="${(f.vh * 0.965).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.040, f.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
@@ -1569,13 +1628,19 @@ function buildSixSampleFaces(
 
   // ── 6C. FOLDED TRI-FOLD BROCHURE / LEAFLET (3 Full-Height Proportional Wings) ──
   if (archetype === 'folded-leaflet') {
+    const leafletHorizontal = artworkOrientation === 'horizontal';
+    const leafletInner = leafletHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.24, f.vh * 0.49, Math.min((f.vw * 0.26) / 210, (f.vh * 0.50) / 200) * 0.90)}
+         <text x="${(f.vw * 0.41).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.105, f.vw * 0.52, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.41).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.050, f.vw * 0.52)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.36, Math.min(f.vw / 420, f.vh / 480) * 0.96)}
+         <text x="${f.vw / 2}" y="${(f.vh * 0.67).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.11, f.vw * 0.84, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${f.vw / 2}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.052, f.vw * 0.84)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${f.vw}" height="${Math.round(f.vh * 0.09)}" fill="${accent}"/>
       <rect x="0" y="${Math.round(f.vh * 0.89)}" width="${f.vw}" height="${Math.round(f.vh * 0.11)}" fill="${ink}"/>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.36, Math.min(f.vw / 420, f.vh / 480) * 0.96)}
-      <text x="${f.vw / 2}" y="${(f.vh * 0.67).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.11, f.vw * 0.84, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${f.vw / 2}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.052, f.vw * 0.84)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${leafletInner}
       <text x="${f.vw / 2}" y="${(f.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.048, f.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
 
@@ -1636,13 +1701,19 @@ function buildSixSampleFaces(
     archetype === 'tent-card' ||
     archetype === 'rollup-standee'
   ) {
+    const displayHorizontal = artworkOrientation === 'horizontal';
+    const displayBody = displayHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.24, f.vh * 0.49, Math.min((f.vw * 0.26) / 210, (f.vh * 0.48) / 200) * 0.92)}
+         <text x="${(f.vw * 0.41).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.52, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.41).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.046, f.vw * 0.52)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.36, Math.min(f.vw / 500, f.vh / 480) * 1.0)}
+         <text x="${f.vw / 2}" y="${(f.vh * 0.67).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.10, f.vw * 0.86, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${f.vw / 2}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.048, f.vw * 0.86)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${f.vw}" height="${Math.round(f.vh * 0.09)}" fill="${accent}"/>
       <rect x="0" y="${Math.round(f.vh * 0.89)}" width="${f.vw}" height="${Math.round(f.vh * 0.11)}" fill="${ink}"/>
-      ${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.36, Math.min(f.vw / 500, f.vh / 480) * 1.0)}
-      <text x="${f.vw / 2}" y="${(f.vh * 0.67).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.10, f.vw * 0.86, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${f.vw / 2}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.048, f.vw * 0.86)}" font-weight="bold" fill="${accent}">${sub}</text>
+      ${displayBody}
       <text x="${f.vw / 2}" y="${(f.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.044, f.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
 
@@ -1758,7 +1829,9 @@ function buildSixSampleFaces(
   const fLidBottomY = Math.round(f.vh * 0.32);
   const fSafeTop = isRigid ? fLidBottomY : fTopH;
   const fBodyH = Math.max(40, f.vh - fSafeTop - fBotH);
-  const fLandscape = f.vw / f.vh > 1.75 || (isRigid && f.isWide);
+  const fLandscape = artworkOrientation
+    ? artworkOrientation === 'horizontal'
+    : f.vw / f.vh > 1.75 || (isRigid && f.isWide);
   const fBadgeFs = fitFontSize(badge, fBotH * 0.44, f.vw * 0.88, 0.62);
 
   let frontInnerSvg = '';
@@ -2402,54 +2475,54 @@ const SAMPLE_SEEDS_BY_PRODUCT: Record<string, SampleSeed[]> = {
   'shrink-film': [
     {
       id: 'shr-energy',
-      title: 'Citrus Spark Sleeve',
-      brand: 'ZEST HYDRATE',
-      subtitle: 'FULL-BODY SHRINK SLEEVE',
-      badge: '50 MICRON PVC SLEEVE',
-      boxColor: '#1E2D59',
-      accentColor: '#F7D117',
-      inkColor: '#FAF8F4',
+      title: 'LDPE Clear Rolls',
+      brand: 'HIGH CLARITY LDPE',
+      subtitle: 'CLEAR WOUND SHRINK ROLLS',
+      badge: 'HIGH CLARITY · KRAFT CORE',
+      boxColor: '#F4F7FA',
+      accentColor: '#CBD5E1',
+      inkColor: '#111318',
       finish: 'gloss',
-      motif: 'bold',
-      recommendedSizeId: 'full-sleeve',
+      motif: 'minimal',
+      recommendedSizeId: 'pof-12in',
     },
     {
       id: 'shr-vita',
-      title: 'VitaBoost Electrolytes',
-      brand: 'VITABOOST',
-      subtitle: 'TAMPER EVIDENT PACK',
-      badge: '40 MICRON NECK + BODY',
-      boxColor: '#FFFFFF',
-      accentColor: '#00A8E8',
+      title: 'Crystal POF Gloss',
+      brand: 'CRYSTAL POF FILM',
+      subtitle: 'CENTER-FOLD WOUND ROLLS',
+      badge: 'ULTRA GLOSS · 15 MICRON',
+      boxColor: '#F8FAFC',
+      accentColor: '#D6DEE8',
       inkColor: '#111318',
       finish: 'gloss',
-      motif: 'pharma',
-      recommendedSizeId: 'neck-band',
+      motif: 'minimal',
+      recommendedSizeId: 'pof-12in',
     },
     {
       id: 'shr-multipack',
-      title: 'Combo Value Pack',
-      brand: 'FAMILY BUNDLE',
-      subtitle: 'HIGH-CLARITY POF WRAP',
-      badge: '19 MICRON HEAVY POF',
-      boxColor: '#FAF6EE',
-      accentColor: '#D8006C',
+      title: 'Heavy Industrial LDPE',
+      brand: 'HEAVY DUTY WRAP',
+      subtitle: 'MULTI-PACK SHRINK ROLLS',
+      badge: '19–50 MICRON · KRAFT CORE',
+      boxColor: '#EEF2F6',
+      accentColor: '#B8C4D0',
       inkColor: '#111318',
       finish: 'gloss',
-      motif: 'bold',
+      motif: 'minimal',
       recommendedSizeId: 'pof-16in',
     },
     {
       id: 'shr-herbal',
-      title: 'Tulsi Elixir Sleeve',
-      brand: 'AYURBOTANICS',
-      subtitle: 'MATTE EFFECT SLEEVE',
-      badge: '360° ROTOGRAVURE',
-      boxColor: '#395B4A',
-      accentColor: '#E6D6C1',
-      inkColor: '#FAF8F4',
+      title: 'Satin Frosted Roll',
+      brand: 'SATIN CLEAR FILM',
+      subtitle: 'LOW-HAZE FROSTED FINISH',
+      badge: 'SATIN MATTE · KRAFT CORE',
+      boxColor: '#F3F2EE',
+      accentColor: '#C9C8C2',
+      inkColor: '#111318',
       finish: 'matte',
-      motif: 'botanical',
+      motif: 'minimal',
       recommendedSizeId: 'full-sleeve',
     },
   ],
@@ -3162,10 +3235,12 @@ const BUILT_SAMPLES_CACHE: Record<string, ProductSampleMockup[]> = {};
 export function getSampleMockupsForProduct(
   productId: string,
   dimensions?: NormalizedBoxDimensions,
+  artworkOrientation?: ArtworkOrientation,
 ): ProductSampleMockup[] {
+  const orientationKey = artworkOrientation ?? 'auto';
   const cacheKey = dimensions
-    ? `${productId}::${dimensions.width.toFixed(3)}x${dimensions.height.toFixed(3)}x${dimensions.depth.toFixed(3)}`
-    : productId;
+    ? `${productId}::${dimensions.width.toFixed(3)}x${dimensions.height.toFixed(3)}x${dimensions.depth.toFixed(3)}::${orientationKey}`
+    : `${productId}::${orientationKey}`;
   if (BUILT_SAMPLES_CACHE[cacheKey]) {
     return BUILT_SAMPLES_CACHE[cacheKey];
   }
@@ -3175,7 +3250,13 @@ export function getSampleMockupsForProduct(
   const built: ProductSampleMockup[] = seeds.map((seed) => ({
     ...seed,
     productId,
-    faces: buildSixSampleFaces(seed, productId, profile.archetype, dimensions),
+    faces: buildSixSampleFaces(
+      seed,
+      productId,
+      profile.archetype,
+      dimensions,
+      artworkOrientation,
+    ),
   }));
   BUILT_SAMPLES_CACHE[cacheKey] = built;
   return built;

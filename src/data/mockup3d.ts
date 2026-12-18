@@ -477,9 +477,14 @@ export function getMockup3DProfile(productId: string): Mockup3DProfile {
  * "297 × 210 → 99 × 210 mm" into normalized 3D scene dimensions `[w, h, d]`
  * bounded around ~1.65 world units on the largest axis while keeping faithful aspect ratio.
  */
+export function isPrintedShrinkSleeveSize(sizeId?: string | null): boolean {
+  return sizeId === 'full-sleeve' || sizeId === 'neck-band';
+}
+
 export function parseDimensionsMm(
   mmString: string,
   archetype: Archetype3D,
+  sizeId?: string,
 ): NormalizedBoxDimensions {
   const afterArrow = mmString.includes('→')
     ? mmString.split('→').pop() || mmString
@@ -507,12 +512,19 @@ export function parseDimensionsMm(
     rawD = rawW;
     rawH = nums[1] || 160;
   } else if (archetype === 'shrink-sleeve') {
-    // Cluster of LDPE/POF wound shrink film rolls on brown kraft cardboard cores
-    const isShortBand = nums.length >= 2 && nums[1] <= 75 && /mm/i.test(afterArrow);
-    const isWideRoll = nums[0] >= 380;
-    rawW = 165;
-    rawH = isShortBand ? 106 : isWideRoll ? 126 : 120;
-    rawD = 128;
+    if (isPrintedShrinkSleeveSize(sizeId)) {
+      // Hero cylindrical supplement tub + companion slim dropper bottle with full printed sleeves
+      rawW = 158;
+      rawH = sizeId === 'neck-band' ? 128 : 138;
+      rawD = 118;
+    } else {
+      // Cluster of LDPE/POF wound shrink film rolls on brown kraft cardboard cores
+      const isShortBand = nums.length >= 2 && nums[1] <= 75 && /mm/i.test(afterArrow);
+      const isWideRoll = nums[0] >= 380;
+      rawW = 165;
+      rawH = isShortBand ? 106 : isWideRoll ? 126 : 120;
+      rawD = 128;
+    }
   } else if (archetype === 'tape-roll') {
     rawW = 115;
     rawD = 115;
@@ -653,6 +665,7 @@ function renderMotifArt(
 export function getProductFaceAspects(
   archetype: Archetype3D,
   dimensions?: NormalizedBoxDimensions,
+  sizeId?: string,
 ): Record<BoxFaceId, number> {
   const W = dimensions?.width ?? 1;
   const H = Math.max(0.1, dimensions?.height ?? 1);
@@ -720,6 +733,16 @@ export function getProductFaceAspects(
   }
 
   if (archetype === 'shrink-sleeve') {
+    if (isPrintedShrinkSleeveSize(sizeId)) {
+      return {
+        front: 0.92,
+        back: 0.92,
+        left: 0.92,
+        right: 0.92,
+        top: 2.8,
+        bottom: 1.0,
+      };
+    }
     return {
       front: 1.35,
       back: 1.35,
@@ -989,6 +1012,7 @@ function buildSixSampleFaces(
   archetype: Archetype3D,
   dimensions?: NormalizedBoxDimensions,
   artworkOrientation?: ArtworkOrientation,
+  sizeId?: string,
 ): Record<BoxFaceId, string> {
   const brand = esc(seed.brand);
   const sub = esc(seed.subtitle);
@@ -999,7 +1023,19 @@ function buildSixSampleFaces(
   const muted = ink === '#FAF8F4' ? '#E2E8F0' : '#334155';
   const divider = ink === '#FAF8F4' ? 'rgba(250,248,244,0.34)' : 'rgba(17,19,24,0.24)';
 
-  const aspects = getProductFaceAspects(archetype, dimensions);
+  const isPrintedShrinkSample =
+    archetype === 'shrink-sleeve' &&
+    (seed.id === 'shr-printed-tub' ||
+      seed.id === 'shr-printed-neck' ||
+      isPrintedShrinkSleeveSize(sizeId));
+
+  const effectiveSizeId = isPrintedShrinkSample
+    ? isPrintedShrinkSleeveSize(sizeId)
+      ? sizeId
+      : seed.recommendedSizeId ?? 'full-sleeve'
+    : sizeId;
+
+  const aspects = getProductFaceAspects(archetype, dimensions, effectiveSizeId);
 
   const f = calcPanelCanvas(aspects.front);
   const b = calcPanelCanvas(aspects.back);
@@ -1218,8 +1254,96 @@ function buildSixSampleFaces(
     return { front: band, right: sideBand, back: band, left: sideBand, top: ringFace, bottom: ringFace };
   }
 
-  // ── 5A. INDUSTRIAL LDPE / POF SHRINK FILM ROLLS (Pure Clean Glossy Film + Kraft Core, Zero Text) ──
+  // ── 5A. PRINTED SHRINK SLEEVE OR CLEAR LDPE / POF SHRINK FILM ROLLS ─────
   if (archetype === 'shrink-sleeve') {
+    if (isPrintedShrinkSample) {
+      const sleeveHorizontal = artworkOrientation === 'horizontal';
+      const splitX1 = (f.vw * 0.56).toFixed(1);
+      const splitX2 = (f.vw * 0.72).toFixed(1);
+      const bandTop = Math.round(f.vh * 0.085);
+      const bandBot = Math.round(f.vh * 0.875);
+
+      const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
+        <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
+        <polygon points="${splitX1},0 ${f.vw},0 ${f.vw},${f.vh} ${splitX2},${f.vh}" fill="${accent}"/>
+        <rect x="0" y="0" width="${f.vw}" height="${bandTop}" fill="#FFFFFF" fill-opacity="0.16"/>
+        ${
+          sleeveHorizontal
+            ? `${renderMotifArt(seed.motif, '#FFFFFF', ink, f.vw * 0.25, f.vh * 0.44, Math.min(f.vw / 500, f.vh / 500) * 0.78)}
+               <text x="${(f.vw * 0.45).toFixed(1)}" y="${(f.vh * 0.42).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.115, f.vw * 0.5, 0.62)}" font-weight="900" fill="${ink}">${brand}</text>
+               <text x="${(f.vw * 0.45).toFixed(1)}" y="${(f.vh * 0.55).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.048, f.vw * 0.5)}" font-weight="bold" fill="#FFFFFF">${sub}</text>`
+            : `<text x="${f.vw / 2}" y="${(f.vh * 0.21).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.048, f.vw * 0.84)}" font-weight="bold" fill="#FFFFFF" letter-spacing="1">${sub}</text>
+               <text x="${f.vw / 2}" y="${(f.vh * 0.34).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.135, f.vw * 0.88, 0.60)}" font-weight="900" fill="${ink}">${brand}</text>
+               ${renderMotifArt(seed.motif, '#FFFFFF', '#111318', f.vw / 2, f.vh * 0.58, Math.min(f.vw / 420, f.vh / 440) * 0.92)}
+               <rect x="${Math.round(f.vw * 0.18)}" y="${Math.round(f.vh * 0.73)}" width="${Math.round(f.vw * 0.64)}" height="${Math.round(f.vh * 0.085)}" rx="6" fill="#FFFFFF"/>
+               <text x="${f.vw / 2}" y="${(f.vh * 0.788).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize('360° PRINTED SHRINK SLEEVE', f.unit * 0.052, f.vw * 0.58)}" font-weight="900" fill="${bg}">360° PRINTED SHRINK SLEEVE</text>`
+        }
+        <rect x="0" y="${bandBot}" width="${f.vw}" height="${f.vh - bandBot}" fill="#FFFFFF" fill-opacity="0.94"/>
+        <text x="${f.vw / 2}" y="${(f.vh * 0.955).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.046, f.vw * 0.88)}" font-weight="bold" fill="#111318">${badge}</text>
+      </svg>`);
+
+      const back = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.vw} ${b.vh}">
+        <rect width="${b.vw}" height="${b.vh}" fill="${bg}"/>
+        <rect x="0" y="0" width="${b.vw}" height="${Math.round(b.vh * 0.10)}" fill="${accent}"/>
+        <text x="${b.vw / 2}" y="${(b.vh * 0.068).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('SUPPLEMENT FACTS & DIRECTIONS', b.unit * 0.052, b.vw * 0.88)}" font-weight="bold" fill="#FFFFFF">SUPPLEMENT FACTS &amp; DIRECTIONS</text>
+        <rect x="${Math.round(b.vw * 0.08)}" y="${Math.round(b.vh * 0.14)}" width="${Math.round(b.vw * 0.84)}" height="${Math.round(b.vh * 0.44)}" rx="8" fill="#FFFFFF" fill-opacity="0.95"/>
+        <text x="${Math.round(b.vw * 0.13)}" y="${(b.vh * 0.22).toFixed(1)}" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, b.unit * 0.068, b.vw * 0.74)}" font-weight="900" fill="#111318">${brand}</text>
+        <line x1="${Math.round(b.vw * 0.13)}" y1="${(b.vh * 0.255).toFixed(1)}" x2="${Math.round(b.vw * 0.87)}" y2="${(b.vh * 0.255).toFixed(1)}" stroke="#111318" stroke-width="3"/>
+        <text x="${Math.round(b.vw * 0.13)}" y="${(b.vh * 0.325).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('SLEEVE FILM: 50u ROTOGRAVURE PVC', b.unit * 0.04, b.vw * 0.74)}" font-weight="bold" fill="#334155">SLEEVE: 50μ ROTOGRAVURE PVC</text>
+        <text x="${Math.round(b.vw * 0.13)}" y="${(b.vh * 0.395).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('NECK BAND: PERFORATED TAMPER SEAL', b.unit * 0.04, b.vw * 0.74)}" font-weight="bold" fill="#334155">NECK: PERFORATED TAMPER SEAL</text>
+        <text x="${Math.round(b.vw * 0.13)}" y="${(b.vh * 0.465).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('HIGH-GLOSS SCUFF RESISTANT', b.unit * 0.04, b.vw * 0.74)}" font-weight="bold" fill="${bg}">GLOSS SCUFF RESISTANT PRINT</text>
+        <text x="${Math.round(b.vw * 0.13)}" y="${(b.vh * 0.535).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('EXCEL PRINT & PACKS', b.unit * 0.04, b.vw * 0.74)}" fill="#475569">EXCEL PRINT &amp; PACKS PVT. LTD.</text>
+        ${renderSvgBarcode(b.vw * 0.10, b.vh * 0.63, b.vw * 0.80, b.vh * 0.21, '8 904556 320184')}
+        <rect x="0" y="${Math.round(b.vh * 0.89)}" width="${b.vw}" height="${Math.round(b.vh * 0.11)}" fill="#FFFFFF" fill-opacity="0.95"/>
+        <text x="${b.vw / 2}" y="${(b.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('360° HEAT-SHRINK SLEEVE', b.unit * 0.044, b.vw * 0.86)}" font-weight="bold" fill="#111318">360° HEAT-SHRINK SLEEVE</text>
+      </svg>`);
+
+      const makeSleeveSide = (panel: { vw: number; vh: number; unit: number }, heading: string, detail: string) =>
+        encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${panel.vw} ${panel.vh}">
+          <rect width="${panel.vw}" height="${panel.vh}" fill="${bg}"/>
+          <polygon points="0,0 ${Math.round(panel.vw * 0.36)},0 ${Math.round(panel.vw * 0.16)},${panel.vh} 0,${panel.vh}" fill="${accent}"/>
+          <rect x="0" y="0" width="${panel.vw}" height="${Math.round(panel.vh * 0.085)}" fill="#FFFFFF" fill-opacity="0.18"/>
+          ${renderMotifArt(seed.motif, '#FFFFFF', ink, panel.vw * 0.56, panel.vh * 0.28, Math.min(panel.vw / 420, panel.vh / 520) * 0.62)}
+          <text x="${(panel.vw * 0.56).toFixed(1)}" y="${(panel.vh * 0.49).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(heading, panel.unit * 0.08, panel.vw * 0.72)}" font-weight="900" fill="#FFFFFF">${esc(heading)}</text>
+          <text x="${(panel.vw * 0.56).toFixed(1)}" y="${(panel.vh * 0.61).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, panel.unit * 0.088, panel.vw * 0.74)}" font-weight="900" fill="${ink}">${brand}</text>
+          <text x="${(panel.vw * 0.56).toFixed(1)}" y="${(panel.vh * 0.72).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(detail, panel.unit * 0.044, panel.vw * 0.74)}" fill="#FFFFFF">${esc(detail)}</text>
+          <rect x="0" y="${Math.round(panel.vh * 0.875)}" width="${panel.vw}" height="${Math.round(panel.vh * 0.125)}" fill="#FFFFFF" fill-opacity="0.94"/>
+          <text x="${panel.vw / 2}" y="${(panel.vh * 0.955).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, panel.unit * 0.042, panel.vw * 0.88)}" font-weight="bold" fill="#111318">${badge}</text>
+        </svg>`);
+
+      const neckBandRepeat = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t.vw} ${t.vh}">
+        <rect width="${t.vw}" height="${t.vh}" fill="${bg}"/>
+        <rect x="0" y="0" width="${t.vw}" height="${Math.round(t.vh * 0.12)}" fill="${accent}"/>
+        <rect x="0" y="${Math.round(t.vh * 0.78)}" width="${t.vw}" height="${Math.round(t.vh * 0.22)}" fill="#FFFFFF" fill-opacity="0.94"/>
+        <line x1="0" y1="${Math.round(t.vh * 0.76)}" x2="${t.vw}" y2="${Math.round(t.vh * 0.76)}" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="10 8"/>
+        ${[0.125, 0.375, 0.625, 0.875]
+          .map(
+            (rx) => `<g>
+              ${renderMotifArt(seed.motif, '#FFFFFF', '#111318', t.vw * rx, t.vh * 0.44, Math.min(t.vw / 960, t.vh / 240) * 0.44)}
+              <text x="${(t.vw * rx).toFixed(1)}" y="${(t.vh * 0.93).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(brand, t.vh * 0.14, t.vw * 0.22)}" font-weight="bold" fill="#111318">${brand}</text>
+            </g>`,
+          )
+          .join('')}
+      </svg>`);
+
+      const baseSeal = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bot.vw} ${bot.vh}">
+        <rect width="${bot.vw}" height="${bot.vh}" fill="#FAF8F4"/>
+        <circle cx="${bot.vw / 2}" cy="${bot.vh / 2}" r="${Math.round(bot.unit * 0.43)}" fill="${bg}" stroke="${accent}" stroke-width="10"/>
+        <circle cx="${bot.vw / 2}" cy="${bot.vh / 2}" r="${Math.round(bot.unit * 0.35)}" fill="#FAF8F4"/>
+        <text x="${bot.vw / 2}" y="${(bot.vh * 0.46).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, bot.unit * 0.075, bot.vw * 0.56)}" font-weight="900" fill="#111318">${brand}</text>
+        <text x="${bot.vw / 2}" y="${(bot.vh * 0.58).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('HEAT-SHRINK BASE SEAL', bot.unit * 0.045, bot.vw * 0.56)}" font-weight="bold" fill="${accent}">HEAT-SHRINK BASE SEAL</text>
+      </svg>`);
+
+      return {
+        front,
+        back,
+        left: makeSleeveSide(l, 'CONTOUR WRAP', 'ROTOGRAVURE 360°'),
+        right: makeSleeveSide(r, 'TAMPER SEAL', 'HIGH-GLOSS SLEEVE'),
+        top: neckBandRepeat,
+        bottom: baseSeal,
+      };
+    }
+
     const filmBase = seed.boxColor || '#F4F7FA';
     const filmEdge = seed.accentColor || '#CFD8E3';
 
@@ -2487,21 +2611,8 @@ const SAMPLE_SEEDS_BY_PRODUCT: Record<string, SampleSeed[]> = {
       recommendedSizeId: 'pof-12in',
     },
     {
-      id: 'shr-vita',
-      title: 'Crystal POF Gloss',
-      brand: 'CRYSTAL POF FILM',
-      subtitle: 'CENTER-FOLD WOUND ROLLS',
-      badge: 'ULTRA GLOSS · 15 MICRON',
-      boxColor: '#F8FAFC',
-      accentColor: '#D6DEE8',
-      inkColor: '#111318',
-      finish: 'gloss',
-      motif: 'minimal',
-      recommendedSizeId: 'pof-12in',
-    },
-    {
       id: 'shr-multipack',
-      title: 'Heavy Industrial LDPE',
+      title: 'Heavy Industrial POF',
       brand: 'HEAVY DUTY WRAP',
       subtitle: 'MULTI-PACK SHRINK ROLLS',
       badge: '19–50 MICRON · KRAFT CORE',
@@ -2513,17 +2624,30 @@ const SAMPLE_SEEDS_BY_PRODUCT: Record<string, SampleSeed[]> = {
       recommendedSizeId: 'pof-16in',
     },
     {
-      id: 'shr-herbal',
-      title: 'Satin Frosted Roll',
-      brand: 'SATIN CLEAR FILM',
-      subtitle: 'LOW-HAZE FROSTED FINISH',
-      badge: 'SATIN MATTE · KRAFT CORE',
-      boxColor: '#F3F2EE',
-      accentColor: '#C9C8C2',
-      inkColor: '#111318',
-      finish: 'matte',
-      motif: 'minimal',
+      id: 'shr-printed-tub',
+      title: 'Printed Full-Body Sleeve',
+      brand: 'NUTRIPEAK ISOLATE',
+      subtitle: '360° CONTOUR PRINTED SLEEVE',
+      badge: '50 MICRON PVC · TUB & BOTTLE',
+      boxColor: '#0E7EC8',
+      accentColor: '#D8006C',
+      inkColor: '#FAF8F4',
+      finish: 'gloss',
+      motif: 'bold',
       recommendedSizeId: 'full-sleeve',
+    },
+    {
+      id: 'shr-printed-neck',
+      title: 'Printed Neck & Bottle Sleeve',
+      brand: 'HYDROLYTE ZERO',
+      subtitle: 'PERFORATED TAMPER BAND + SLEEVE',
+      badge: '40 MICRON PERFORATED PVC',
+      boxColor: '#151822',
+      accentColor: '#F4C400',
+      inkColor: '#FAF8F4',
+      finish: 'gloss',
+      motif: 'minimal',
+      recommendedSizeId: 'neck-band',
     },
   ],
   tags: [
@@ -3236,11 +3360,13 @@ export function getSampleMockupsForProduct(
   productId: string,
   dimensions?: NormalizedBoxDimensions,
   artworkOrientation?: ArtworkOrientation,
+  sizeId?: string,
 ): ProductSampleMockup[] {
   const orientationKey = artworkOrientation ?? 'auto';
+  const sizeKey = sizeId ?? '';
   const cacheKey = dimensions
-    ? `${productId}::${dimensions.width.toFixed(3)}x${dimensions.height.toFixed(3)}x${dimensions.depth.toFixed(3)}::${orientationKey}`
-    : `${productId}::${orientationKey}`;
+    ? `${productId}::${dimensions.width.toFixed(3)}x${dimensions.height.toFixed(3)}x${dimensions.depth.toFixed(3)}::${orientationKey}::${sizeKey}`
+    : `${productId}::${orientationKey}::${sizeKey}`;
   if (BUILT_SAMPLES_CACHE[cacheKey]) {
     return BUILT_SAMPLES_CACHE[cacheKey];
   }
@@ -3256,6 +3382,7 @@ export function getSampleMockupsForProduct(
       profile.archetype,
       dimensions,
       artworkOrientation,
+      sizeId,
     ),
   }));
   BUILT_SAMPLES_CACHE[cacheKey] = built;

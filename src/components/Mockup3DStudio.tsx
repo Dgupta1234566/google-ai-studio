@@ -44,6 +44,7 @@ import {
   formatOrderSummaryFor3D,
   getMockup3DProfile,
   getSampleMockupsForProduct,
+  isPrintedShrinkSleeveSize,
   parseDimensionsMm,
 } from '../data/mockup3d';
 import { buildFullSixSideMockupFromPhoto } from '../utils/mockupAutoWrap';
@@ -112,39 +113,55 @@ export function Mockup3DStudio({
     spec.standardSizes[0];
   const profile = getMockup3DProfile(product.id);
   const dimensions = useMemo(
-    () => parseDimensionsMm(activeSize.mm, profile.archetype),
-    [activeSize.mm, profile.archetype],
+    () => parseDimensionsMm(activeSize.mm, profile.archetype, activeSize.id),
+    [activeSize.mm, profile.archetype, activeSize.id],
   );
   const [artworkOrientation, setArtworkOrientation] = useState<ArtworkOrientation>(
     () => (dimensions.width >= dimensions.height ? 'horizontal' : 'vertical'),
   );
   const productSamples = useMemo(
-    () => getSampleMockupsForProduct(product.id, dimensions, artworkOrientation),
-    [product.id, dimensions, artworkOrientation],
+    () =>
+      getSampleMockupsForProduct(
+        product.id,
+        dimensions,
+        artworkOrientation,
+        activeSize.id,
+      ),
+    [product.id, dimensions, artworkOrientation, activeSize.id],
   );
+
+  const initialDefaultSample =
+    product.id === 'shrink-film' && isPrintedShrinkSleeveSize(activeSize.id)
+      ? productSamples.find(
+          (s) =>
+            s.id ===
+            (activeSize.id === 'neck-band'
+              ? 'shr-printed-neck'
+              : 'shr-printed-tub'),
+        ) ?? productSamples[0]
+      : productSamples[0];
 
   const [targetFace, setTargetFace] = useState<'all' | BoxFaceId>('all');
   const [autoBuildSixSides, setAutoBuildSixSides] = useState<boolean>(true);
   const [activeSampleId, setActiveSampleId] = useState<string | null>(
-    () => productSamples[0]?.id ?? null,
+    () => initialDefaultSample?.id ?? null,
   );
   const [sourcePhotoUrl, setSourcePhotoUrl] = useState<string | null>(null);
   const [isComposingWrap, setIsComposingWrap] = useState<boolean>(false);
 
-  const [faceArtworks, setFaceArtworks] = useState<FaceArtworkMap>(() => {
-    const initialSample = productSamples[0];
-    return initialSample
-      ? buildFaceMapFromSample(initialSample)
-      : createInitialFaceMap(profile.defaultBoxColor);
-  });
+  const [faceArtworks, setFaceArtworks] = useState<FaceArtworkMap>(() =>
+    initialDefaultSample
+      ? buildFaceMapFromSample(initialDefaultSample)
+      : createInitialFaceMap(profile.defaultBoxColor),
+  );
   const [finish, setFinish] = useState<MaterialFinish>(
-    () => productSamples[0]?.finish ?? profile.recommendedFinish,
+    () => initialDefaultSample?.finish ?? profile.recommendedFinish,
   );
   const [backdrop, setBackdrop] = useState<StudioBackdrop>('studio-paper');
   const [openAmount, setOpenAmount] = useState<number>(0);
   const [isFlippingAllPages, setIsFlippingAllPages] = useState<boolean>(false);
   const [calendarAccentColor, setCalendarAccentColor] = useState<string>(
-    () => productSamples[0]?.accentColor ?? '#D8006C',
+    () => initialDefaultSample?.accentColor ?? '#D8006C',
   );
   const [calendarMonthPhotos, setCalendarMonthPhotos] = useState<(string | null)[]>(
     () => Array(12).fill(null),
@@ -313,12 +330,17 @@ export function Mockup3DStudio({
         ? spec.standardSizes.find((s) => s.id === sample.recommendedSizeId)
         : undefined;
     if (recommendedSize) {
-      const recDims = parseDimensionsMm(recommendedSize.mm, profile.archetype);
+      const recDims = parseDimensionsMm(
+        recommendedSize.mm,
+        profile.archetype,
+        recommendedSize.id,
+      );
       const matched =
         getSampleMockupsForProduct(
           product.id,
           recDims,
           artworkOrientation,
+          recommendedSize.id,
         ).find((s) => s.id === sample.id) ?? sample;
       setFaceArtworks(buildFaceMapFromSample(matched));
       onSelectSize(product.id, recommendedSize.id);
@@ -335,6 +357,7 @@ export function Mockup3DStudio({
     targetSizeLabel: string,
     targetDimensions: ReturnType<typeof parseDimensionsMm>,
     targetOrientation: ArtworkOrientation = artworkOrientation,
+    targetSizeId: string = activeSize.id,
   ) => {
     setIsComposingWrap(true);
     try {
@@ -346,6 +369,7 @@ export function Mockup3DStudio({
         targetSizeLabel,
         targetDimensions,
         targetOrientation,
+        targetSizeId,
       );
       setFaceArtworks(faceMap);
       setCalendarAccentColor(palette.accentHex);
@@ -367,6 +391,7 @@ export function Mockup3DStudio({
         formatMockupDimensions(activeSize, unit),
         dimensions,
         nextOrientation,
+        activeSize.id,
       );
       return;
     }
@@ -376,6 +401,7 @@ export function Mockup3DStudio({
         product.id,
         dimensions,
         nextOrientation,
+        activeSize.id,
       ).find((s) => s.id === activeSampleId);
       if (updatedSample) {
         setFaceArtworks(buildFaceMapFromSample(updatedSample));
@@ -417,7 +443,11 @@ export function Mockup3DStudio({
       PRODUCTS.find((p) => p.id === nextProductId) ?? PRODUCTS[0];
     const nextSpec = getMockupByProductId(nextProductId);
     const nextProfile = getMockup3DProfile(nextProductId);
-    const firstSize = nextSpec?.standardSizes[0];
+    const firstSize =
+      nextProductId === 'shrink-film'
+        ? nextSpec?.standardSizes.find((s) => s.id === 'pof-12in') ??
+          nextSpec?.standardSizes[0]
+        : nextSpec?.standardSizes[0];
     const firstSizeId = firstSize?.id ?? '';
     onSelectProduct(nextProductId, firstSizeId);
     setOpenAmount(0);
@@ -432,7 +462,7 @@ export function Mockup3DStudio({
     }
 
     const nextDims = firstSize
-      ? parseDimensionsMm(firstSize.mm, nextProfile.archetype)
+      ? parseDimensionsMm(firstSize.mm, nextProfile.archetype, firstSizeId)
       : dimensions;
     const nextOrientation: ArtworkOrientation =
       nextDims.width >= nextDims.height ? 'horizontal' : 'vertical';
@@ -450,6 +480,7 @@ export function Mockup3DStudio({
         sizeStr,
         nextDims,
         nextOrientation,
+        firstSizeId,
       );
       setFinish(nextProfile.recommendedFinish);
       return;
@@ -459,6 +490,7 @@ export function Mockup3DStudio({
       nextProductId,
       nextDims,
       nextOrientation,
+      firstSizeId,
     );
     if (nextSamples[0]) {
       setActiveSampleId(nextSamples[0].id);
@@ -478,7 +510,7 @@ export function Mockup3DStudio({
     onSelectSize(product.id, sizeId);
     const chosenSize = spec.standardSizes.find((s) => s.id === sizeId);
     if (!chosenSize) return;
-    const nextDims = parseDimensionsMm(chosenSize.mm, profile.archetype);
+    const nextDims = parseDimensionsMm(chosenSize.mm, profile.archetype, sizeId);
 
     if (sourcePhotoUrl) {
       void composeSixSidesFromOnePhoto(
@@ -489,16 +521,44 @@ export function Mockup3DStudio({
         formatMockupDimensions(chosenSize, unit),
         nextDims,
         artworkOrientation,
+        sizeId,
       );
       return;
     }
 
+    const updatedSamples = getSampleMockupsForProduct(
+      product.id,
+      nextDims,
+      artworkOrientation,
+      sizeId,
+    );
+
+    if (product.id === 'shrink-film') {
+      const wantPrinted = isPrintedShrinkSleeveSize(sizeId);
+      const targetSampleId = wantPrinted
+        ? activeSampleId?.startsWith('shr-printed')
+          ? activeSampleId
+          : sizeId === 'neck-band'
+            ? 'shr-printed-neck'
+            : 'shr-printed-tub'
+        : activeSampleId && !activeSampleId.startsWith('shr-printed')
+          ? activeSampleId
+          : sizeId === 'pof-16in'
+            ? 'shr-multipack'
+            : 'shr-energy';
+      const chosenSample =
+        updatedSamples.find((s) => s.id === targetSampleId) ?? updatedSamples[0];
+      if (chosenSample) {
+        setActiveSampleId(chosenSample.id);
+        setFinish(chosenSample.finish);
+        setCalendarAccentColor(chosenSample.accentColor);
+        setFaceArtworks(buildFaceMapFromSample(chosenSample));
+      }
+      return;
+    }
+
     if (activeSampleId) {
-      const updatedSample = getSampleMockupsForProduct(
-        product.id,
-        nextDims,
-        artworkOrientation,
-      ).find((s) => s.id === activeSampleId);
+      const updatedSample = updatedSamples.find((s) => s.id === activeSampleId);
       if (updatedSample) {
         setFaceArtworks(buildFaceMapFromSample(updatedSample));
       }
@@ -521,14 +581,31 @@ export function Mockup3DStudio({
 
   const applyPhotoDataUrl = (dataUrl: string) => {
     if (autoBuildSixSides && effectiveTargetFace === 'all') {
+      let targetSizeObj = activeSize;
+      let targetDims = dimensions;
+      if (
+        product.id === 'shrink-film' &&
+        !isPrintedShrinkSleeveSize(activeSize.id)
+      ) {
+        const printedSize =
+          spec.standardSizes.find((s) => s.id === 'full-sleeve') ?? activeSize;
+        onSelectSize(product.id, printedSize.id);
+        targetSizeObj = printedSize;
+        targetDims = parseDimensionsMm(
+          printedSize.mm,
+          profile.archetype,
+          printedSize.id,
+        );
+      }
       void composeSixSidesFromOnePhoto(
         dataUrl,
         product.id,
         profile.archetype,
         product.name,
-        formatMockupDimensions(activeSize, unit),
-        dimensions,
+        formatMockupDimensions(targetSizeObj, unit),
+        targetDims,
         artworkOrientation,
+        targetSizeObj.id,
       );
       return;
     }
@@ -556,6 +633,7 @@ export function Mockup3DStudio({
       formatMockupDimensions(activeSize, unit),
       dimensions,
       artworkOrientation,
+      activeSize.id,
     );
   };
 
@@ -890,6 +968,7 @@ export function Mockup3DStudio({
               isPrecomposedCalendarFront={Boolean(activeSampleId || sourcePhotoUrl)}
               calendarMonthPhotos={isCalendarProduct ? calendarMonthPhotos : undefined}
               artworkOrientation={artworkOrientation}
+              sizeId={activeSize.id}
               onWebGLError={setWebglError}
             />
           )}
@@ -1461,6 +1540,40 @@ export function Mockup3DStudio({
               ))}
             </select>
           </div>
+
+          {product.id === 'shrink-film' && (
+            <div data-testid="shrink-variant-toggle">
+              <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#525866] dark:text-[#9CA3AF] mb-1.5">
+                Shrink Format
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="shrink-variant-rolls"
+                  onClick={() => handleSizeSelect('pof-12in')}
+                  className={`px-2.5 py-2 border font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                    !isPrintedShrinkSleeveSize(activeSize.id)
+                      ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#FAF8F4] dark:text-[#111318] dark:border-[#FAF8F4]'
+                      : 'bg-[#FAF8F4] dark:bg-[#14171E] text-[#111318] dark:text-[#FAF8F4] border-[#111318]/15 dark:border-[#FAF8F4]/15 hover:border-[#D8006C]'
+                  }`}
+                >
+                  Clear Film Rolls
+                </button>
+                <button
+                  type="button"
+                  data-testid="shrink-variant-printed-sleeve"
+                  onClick={() => handleSizeSelect('full-sleeve')}
+                  className={`px-2.5 py-2 border font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                    isPrintedShrinkSleeveSize(activeSize.id)
+                      ? 'bg-[#D8006C] text-white border-[#D8006C]'
+                      : 'bg-[#FAF8F4] dark:bg-[#14171E] text-[#111318] dark:text-[#FAF8F4] border-[#111318]/15 dark:border-[#FAF8F4]/15 hover:border-[#D8006C]'
+                  }`}
+                >
+                  Printed Shrink Sleeve
+                </button>
+              </div>
+            </div>
+          )}
 
           <div>
             <div className="font-mono-tech text-[10px] uppercase tracking-[0.12em] text-[#525866] dark:text-[#9CA3AF] mb-1.5">

@@ -19,6 +19,7 @@ import {
   NormalizedBoxDimensions,
   StudioBackdrop,
   getProductFaceAspects,
+  isPrintedShrinkSleeveSize,
 } from '../data/mockup3d';
 import {
   CALENDAR_2026_MONTHS,
@@ -57,6 +58,7 @@ interface Mockup3DViewportProps {
   isPrecomposedCalendarFront?: boolean;
   calendarMonthPhotos?: (string | null)[];
   artworkOrientation?: ArtworkOrientation;
+  sizeId?: string;
   onWebGLError?: (message: string) => void;
 }
 
@@ -833,6 +835,7 @@ function buildPackagingModel(
   baseColor: string,
   finish: MaterialFinish,
   calendarDeck?: CalendarDeckAssets | null,
+  sizeId?: string,
 ): AnimatedModelRefs {
   const root = new THREE.Group();
   const coreMat = createBoardCoreMaterial(baseColor, finish);
@@ -1832,224 +1835,544 @@ function buildPackagingModel(
       peelTabBack.scale.x = sx;
     };
   } else if (archetype === 'shrink-sleeve') {
-    // Cluster of 5 glossy translucent LDPE shrink film rolls on spiral-wound kraft cores
-    const { colorTex: filmSideTex, bumpTex: filmBumpTex } =
-      createShrinkFilmSideTextures(baseColor);
-    const coreOuterRatio = 0.36;
-    const coreInnerRatio = 0.27;
-    const filmEndTex = createShrinkFilmEndCapTexture(coreOuterRatio, baseColor);
-    const {
-      outerTex: kraftOuterTex,
-      innerTex: kraftInnerTex,
-      rimTex: kraftRimTex,
-    } = createKraftCoreTextures();
+    if (isPrintedShrinkSleeveSize(sizeId)) {
+      const wScale = THREE.MathUtils.clamp(W / 1.65, 0.85, 1.06);
+      const hScale = THREE.MathUtils.clamp(H / 1.38, 0.82, 1.08);
+      const isMatteSleeve = finish === 'matte';
 
-    const isMatteRoll = finish === 'matte';
-    const filmBodyMat = new THREE.MeshPhysicalMaterial({
-      color: '#FFFFFF',
-      map: filmSideTex,
-      bumpMap: filmBumpTex,
-      bumpScale: 0.0042,
-      roughness: isMatteRoll ? 0.38 : 0.11,
-      metalness: 0.03,
-      clearcoat: isMatteRoll ? 0.32 : 1.0,
-      clearcoatRoughness: isMatteRoll ? 0.22 : 0.05,
-      ior: 1.5,
-      reflectivity: 0.94,
-      sheen: 0.32,
-      sheenRoughness: 0.26,
-      sheenColor: new THREE.Color('#FFFFFF'),
-      envMapIntensity: isMatteRoll ? 0.42 : 0.88,
-    });
+      const hdpeBodyMat = new THREE.MeshPhysicalMaterial({
+        color: '#F2F4F7',
+        roughness: 0.30,
+        metalness: 0.02,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.18,
+      });
+      const sleeveGlazeMat = new THREE.MeshPhysicalMaterial({
+        color: '#FFFFFF',
+        transparent: true,
+        opacity: isMatteSleeve ? 0.04 : 0.14,
+        roughness: isMatteSleeve ? 0.28 : 0.025,
+        clearcoat: isMatteSleeve ? 0.25 : 1.0,
+        clearcoatRoughness: isMatteSleeve ? 0.24 : 0.03,
+        envMapIntensity: 1.15,
+        depthWrite: false,
+      });
+      const bottleShellMat = new THREE.MeshPhysicalMaterial({
+        color: '#2A2F3A',
+        roughness: 0.12,
+        metalness: 0.06,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 1.1,
+      });
+      const bulbRubberMat = new THREE.MeshPhysicalMaterial({
+        color: '#191C23',
+        roughness: 0.46,
+        metalness: 0.02,
+        clearcoat: 0.16,
+      });
 
-    const filmGlazeMat = new THREE.MeshPhysicalMaterial({
-      color: '#FFFFFF',
-      transparent: true,
-      opacity: isMatteRoll ? 0.05 : 0.14,
-      roughness: isMatteRoll ? 0.25 : 0.025,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: 1.22,
-      depthWrite: false,
-    });
+      // ── 1. Hero Wide Cylindrical Tub (Left) with 360° Printed Sleeve & Tamper Neck Band ──
+      const tubGroup = new THREE.Group();
+      const tubR = 0.45 * wScale;
+      const tubH = 1.06 * hScale;
+      const lidBottomY = tubH * 0.765;
 
-    const filmEndMat = new THREE.MeshPhysicalMaterial({
-      color: '#FFFFFF',
-      map: filmEndTex,
-      roughness: isMatteRoll ? 0.44 : 0.24,
-      metalness: 0.02,
-      clearcoat: isMatteRoll ? 0.22 : 0.68,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.56,
-    });
-
-    const kraftOuterMat = new THREE.MeshStandardMaterial({
-      map: kraftOuterTex,
-      roughness: 0.88,
-      metalness: 0.0,
-    });
-    const kraftInnerMat = new THREE.MeshStandardMaterial({
-      map: kraftInnerTex,
-      roughness: 0.94,
-      metalness: 0.0,
-      side: THREE.BackSide,
-    });
-    const kraftRimMat = new THREE.MeshStandardMaterial({
-      map: kraftRimTex,
-      roughness: 0.88,
-      metalness: 0.0,
-    });
-
-    const makePlanarAnnulus = (rIn: number, rOut: number) => {
-      const geo = new THREE.RingGeometry(rIn, rOut, 56);
-      const pos = geo.attributes.position;
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < pos.count; i++) {
-        uv.setXY(
-          i,
-          0.5 + pos.getX(i) / (rOut * 2),
-          0.5 + pos.getY(i) / (rOut * 2),
-        );
-      }
-      uv.needsUpdate = true;
-      return geo;
-    };
-
-    const buildFilmRoll = (
-      outerR: number,
-      rollLen: number,
-      protrudeBottom: boolean,
-    ) => {
-      const rollGroup = new THREE.Group();
-      const coreOutR = outerR * coreOuterRatio;
-      const coreInR = outerR * coreInnerRatio;
-      const chamfer = Math.min(0.015, outerR * 0.062);
-      const topProtrude = Math.max(0.018, outerR * 0.088);
-      const botProtrude = protrudeBottom ? topProtrude : 0.001;
-
-      // Lathe profile for rounded film roll shoulders + smooth cylindrical wrap
-      const pts: THREE.Vector2[] = [
-        new THREE.Vector2(coreOutR, 0),
-        new THREE.Vector2(outerR - chamfer, 0),
-        new THREE.Vector2(outerR - chamfer * 0.28, chamfer * 0.28),
-        new THREE.Vector2(outerR, chamfer),
-        new THREE.Vector2(outerR, rollLen - chamfer),
-        new THREE.Vector2(outerR - chamfer * 0.28, rollLen - chamfer * 0.28),
-        new THREE.Vector2(outerR - chamfer, rollLen),
-        new THREE.Vector2(coreOutR, rollLen),
+      const tubProfile: THREE.Vector2[] = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(tubR * 0.90, 0),
+        new THREE.Vector2(tubR * 0.96, tubH * 0.03),
+        new THREE.Vector2(tubR, tubH * 0.07),
+        new THREE.Vector2(tubR, tubH * 0.73),
+        new THREE.Vector2(tubR * 0.97, tubH * 0.76),
+        new THREE.Vector2(tubR * 0.94, tubH * 0.775),
+        new THREE.Vector2(tubR * 0.94, tubH * 0.985),
+        new THREE.Vector2(0, tubH * 0.985),
       ];
-      const latheGeo = new THREE.LatheGeometry(pts, 56);
-      const filmBody = new THREE.Mesh(latheGeo, filmBodyMat);
-      rollGroup.add(filmBody);
+      const tubShell = new THREE.Mesh(
+        new THREE.LatheGeometry(tubProfile, 56),
+        hdpeBodyMat,
+      );
+      tubGroup.add(tubShell);
 
-      // Ultra-clear outer high-gloss LDPE specular glaze sleeve
-      const glazeMesh = new THREE.Mesh(
+      // Molded screw-top lid cap top rim & disc
+      const tubLidTopRim = new THREE.Mesh(
+        new THREE.TorusGeometry(tubR * 0.94, 0.012, 12, 56),
+        hdpeBodyMat,
+      );
+      tubLidTopRim.rotation.x = Math.PI / 2;
+      tubLidTopRim.position.y = tubH * 0.985;
+      tubGroup.add(tubLidTopRim);
+
+      // 4-panel 360° printed full-body shrink sleeve wrapping hero tub barrel
+      const tubSleeveBot = tubH * 0.068;
+      const tubSleeveH = tubH * 0.672;
+      const tubSleeveY = tubSleeveBot + tubSleeveH / 2;
+      const fourArcs: { face: BoxFaceId; start: number }[] = [
+        { face: 'front', start: -Math.PI / 4 },
+        { face: 'right', start: Math.PI / 4 },
+        { face: 'back', start: Math.PI * 0.75 },
+        { face: 'left', start: -Math.PI * 0.75 },
+      ];
+      for (const arc of fourArcs) {
+        const panel = new THREE.Mesh(
+          new THREE.CylinderGeometry(
+            tubR + 0.005,
+            tubR + 0.005,
+            tubSleeveH,
+            24,
+            1,
+            true,
+            arc.start,
+            Math.PI / 2,
+          ),
+          faceMaterials[arc.face],
+        );
+        panel.position.y = tubSleeveY;
+        tubGroup.add(panel);
+      }
+
+      // Outer high-gloss shrunk film sheen around hero tub sleeve
+      const tubGlaze = new THREE.Mesh(
         new THREE.CylinderGeometry(
-          outerR + 0.0008,
-          outerR + 0.0008,
-          Math.max(0.05, rollLen - chamfer * 1.9),
+          tubR + 0.0085,
+          tubR + 0.0085,
+          tubSleeveH * 0.99,
           56,
           1,
           true,
         ),
-        filmGlazeMat,
+        sleeveGlazeMat,
       );
-      glazeMesh.position.y = rollLen / 2;
-      glazeMesh.userData.noCastShadow = true;
-      rollGroup.add(glazeMesh);
+      tubGlaze.position.y = tubSleeveY;
+      tubGlaze.userData.noCastShadow = true;
+      tubGroup.add(tubGlaze);
 
-      // Concentric tightly-wound film layer annular end-caps
-      const endGeo = makePlanarAnnulus(coreOutR, outerR - chamfer * 0.35);
-      const topEnd = new THREE.Mesh(endGeo, filmEndMat);
-      topEnd.rotation.x = -Math.PI / 2;
-      topEnd.position.y = rollLen + 0.0008;
-      const botEnd = new THREE.Mesh(endGeo, filmEndMat);
-      botEnd.rotation.x = Math.PI / 2;
-      botEnd.position.y = -0.0008;
-      rollGroup.add(topEnd, botEnd);
-
-      // Thick spiral-wound brown kraft cardboard core (protruding cleanly past film rim)
-      const totalCoreLen = rollLen + topProtrude + botProtrude;
-      const coreCenterY = (rollLen + topProtrude - botProtrude) / 2;
-
-      const coreOuterWall = new THREE.Mesh(
-        new THREE.CylinderGeometry(coreOutR, coreOutR, totalCoreLen, 40, 1, true),
-        kraftOuterMat,
+      // Printed Perforated Neck / Cap Tamper-Evident Shrink Band (removable via slider)
+      const neckBandGroup = new THREE.Group();
+      const neckH = tubH * 0.21;
+      const neckY = lidBottomY + neckH / 2 + 0.004;
+      const neckBandMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          tubR * 0.962,
+          tubR * 0.962,
+          neckH,
+          56,
+          1,
+          true,
+        ),
+        faceMaterials.top,
       );
-      coreOuterWall.position.y = coreCenterY;
+      neckBandMesh.rotation.y = -Math.PI / 2;
+      neckBandMesh.position.y = neckY;
 
-      const coreInnerBore = new THREE.Mesh(
-        new THREE.CylinderGeometry(coreInR, coreInR, totalCoreLen, 40, 1, true),
-        kraftInnerMat,
+      const neckGlaze = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          tubR * 0.966,
+          tubR * 0.966,
+          neckH * 0.98,
+          56,
+          1,
+          true,
+        ),
+        sleeveGlazeMat,
       );
-      coreInnerBore.position.y = coreCenterY;
+      neckGlaze.position.y = neckY;
+      neckGlaze.userData.noCastShadow = true;
 
-      const coreRimGeo = makePlanarAnnulus(coreInR, coreOutR);
-      const topCoreRim = new THREE.Mesh(coreRimGeo, kraftRimMat);
-      topCoreRim.rotation.x = -Math.PI / 2;
-      topCoreRim.position.y = rollLen + topProtrude;
-      const botCoreRim = new THREE.Mesh(coreRimGeo, kraftRimMat);
-      botCoreRim.rotation.x = Math.PI / 2;
-      botCoreRim.position.y = -botProtrude;
+      // Subtle contoured top lip where shrink film wraps over cap rim
+      const neckLip = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          tubR * 0.89,
+          tubR * 0.962,
+          tubH * 0.018,
+          56,
+          1,
+          true,
+        ),
+        faceMaterials.top,
+      );
+      neckLip.rotation.y = -Math.PI / 2;
+      neckLip.position.y = lidBottomY + neckH + tubH * 0.012;
 
-      rollGroup.add(coreOuterWall, coreInnerBore, topCoreRim, botCoreRim);
-      return rollGroup;
-    };
-
-    const wScale = THREE.MathUtils.clamp(W / 1.65, 0.86, 1.05);
-    const hScale = THREE.MathUtils.clamp(H / 1.20, 0.80, 1.08);
-
-    const standingSpecs = [
-      // Back Center Tallest Roll
-      { r: 0.255 * wScale, h: 1.18 * hScale, x: 0.14 * wScale, z: -0.47 * wScale },
-      // Front Right Tall Roll
-      { r: 0.255 * wScale, h: 0.94 * hScale, x: 0.56 * wScale, z: 0.02 * wScale },
-      // Mid Left Medium Roll
-      { r: 0.245 * wScale, h: 0.67 * hScale, x: -0.40 * wScale, z: -0.32 * wScale },
-      // Front Center Compact Roll
-      { r: 0.265 * wScale, h: 0.49 * hScale, x: 0.02 * wScale, z: 0.04 * wScale },
-    ];
-
-    const standingMeshes = standingSpecs.map((spec) => {
-      const mesh = buildFilmRoll(spec.r, spec.h, false);
-      mesh.position.set(spec.x, 0, spec.z);
-      root.add(mesh);
-      return { mesh, spec };
-    });
-
-    // Front Left Lying Roll centered along local Y, tilted toward front-right camera
-    const lyingR = 0.225 * wScale;
-    const lyingLen = 0.66 * wScale;
-    const lyingRoll = buildFilmRoll(lyingR, lyingLen, true);
-    lyingRoll.children.forEach((ch) => {
-      ch.position.y -= lyingLen / 2;
-    });
-    const lyingPivot = new THREE.Group();
-    lyingPivot.add(lyingRoll);
-    lyingPivot.rotation.order = 'YXZ';
-    lyingPivot.rotation.z = -Math.PI / 2;
-    lyingPivot.rotation.y = -0.52;
-    const lyingBaseX = -0.48 * wScale;
-    const lyingBaseZ = 0.44 * wScale;
-    lyingPivot.position.set(lyingBaseX, lyingR, lyingBaseZ);
-    root.add(lyingPivot);
-
-    applyOpenAmount = (open) => {
-      const t = THREE.MathUtils.clamp(open, 0, 1);
-      standingMeshes.forEach(({ mesh, spec }) => {
-        mesh.position.set(
-          spec.x * (1 + t * 0.22),
-          0,
-          spec.z * (1 + t * 0.22),
-        );
+      // Vertical tear perforation seam accent along front-right of tamper band
+      const perfSeamMat = new THREE.MeshStandardMaterial({
+        color: '#FFFFFF',
+        roughness: 0.45,
       });
-      lyingPivot.position.set(
-        lyingBaseX * (1 + t * 0.20),
-        lyingR,
-        lyingBaseZ * (1 + t * 0.24),
+      for (let i = 0; i < 6; i++) {
+        const bead = new THREE.Mesh(
+          new THREE.BoxGeometry(0.005, neckH * 0.09, 0.006),
+          perfSeamMat,
+        );
+        const angle = Math.PI * 0.14;
+        bead.position.set(
+          Math.sin(angle) * tubR * 0.966,
+          lidBottomY + neckH * (0.14 + i * 0.14),
+          Math.cos(angle) * tubR * 0.966,
+        );
+        bead.rotation.y = angle;
+        neckBandGroup.add(bead);
+      }
+
+      neckBandGroup.add(neckBandMesh, neckGlaze, neckLip);
+      tubGroup.add(neckBandGroup);
+
+      // Tub base seal disc
+      const tubBaseDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(tubR * 0.90, 48),
+        faceMaterials.bottom,
       );
-      lyingPivot.rotation.y = -0.52 - t * 0.36;
-    };
+      tubBaseDisc.rotation.x = Math.PI / 2;
+      tubBaseDisc.position.y = -0.001;
+      tubGroup.add(tubBaseDisc);
+
+      const tubX = -0.20 * wScale;
+      const tubZ = -0.08 * wScale;
+      tubGroup.position.set(tubX, 0, tubZ);
+      root.add(tubGroup);
+
+      // ── 2. Companion Slim Dropper Bottle (Front-Right) with Printed Full Sleeve ──
+      const bottleGroup = new THREE.Group();
+      const bR = 0.165 * wScale;
+      const bH = 0.78 * hScale;
+
+      const bottleProfile: THREE.Vector2[] = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(bR * 0.90, 0),
+        new THREE.Vector2(bR, bH * 0.03),
+        new THREE.Vector2(bR, bH * 0.54),
+        new THREE.Vector2(bR * 0.88, bH * 0.62),
+        new THREE.Vector2(bR * 0.58, bH * 0.69),
+        new THREE.Vector2(bR * 0.58, bH * 0.72),
+        new THREE.Vector2(0, bH * 0.72),
+      ];
+      const bottleBody = new THREE.Mesh(
+        new THREE.LatheGeometry(bottleProfile, 40),
+        bottleShellMat,
+      );
+      bottleGroup.add(bottleBody);
+
+      // 4-panel full-body printed shrink sleeve on companion dropper bottle
+      const bSleeveBot = bH * 0.025;
+      const bSleeveH = bH * 0.525;
+      const bSleeveY = bSleeveBot + bSleeveH / 2;
+      for (const arc of fourArcs) {
+        const panel = new THREE.Mesh(
+          new THREE.CylinderGeometry(
+            bR + 0.004,
+            bR + 0.004,
+            bSleeveH,
+            20,
+            1,
+            true,
+            arc.start,
+            Math.PI / 2,
+          ),
+          faceMaterials[arc.face],
+        );
+        panel.position.y = bSleeveY;
+        bottleGroup.add(panel);
+      }
+
+      // Contoured heat-shrunk shoulder skirt above bottle sleeve
+      const bShoulderSleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          bR * 0.86,
+          bR + 0.004,
+          bH * 0.075,
+          40,
+          1,
+          true,
+        ),
+        faceMaterials.front,
+      );
+      bShoulderSleeve.rotation.y = -Math.PI / 2;
+      bShoulderSleeve.position.y = bSleeveBot + bSleeveH + bH * 0.0375;
+
+      const bottleGlaze = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          bR + 0.007,
+          bR + 0.007,
+          bSleeveH * 0.99,
+          40,
+          1,
+          true,
+        ),
+        sleeveGlazeMat,
+      );
+      bottleGlaze.position.y = bSleeveY;
+      bottleGlaze.userData.noCastShadow = true;
+      bottleGroup.add(bShoulderSleeve, bottleGlaze);
+
+      // Dropper collar (wrapped with neck-band material) + sleek dark rubber pipette bulb
+      const collarH = bH * 0.16;
+      const collarY = bH * 0.72 + collarH / 2;
+      const dropperCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(bR * 0.78, bR * 0.78, collarH, 36),
+        faceMaterials.top,
+      );
+      dropperCollar.rotation.y = -Math.PI / 2;
+      dropperCollar.position.y = collarY;
+
+      const bulbStartY = bH * 0.88;
+      const bulbH = bH * 0.21;
+      const bulbPts: THREE.Vector2[] = [
+        new THREE.Vector2(bR * 0.42, 0),
+        new THREE.Vector2(bR * 0.40, bulbH * 0.42),
+        new THREE.Vector2(bR * 0.35, bulbH * 0.74),
+        new THREE.Vector2(bR * 0.22, bulbH * 0.92),
+        new THREE.Vector2(0, bulbH),
+      ];
+      const dropperBulb = new THREE.Mesh(
+        new THREE.LatheGeometry(bulbPts, 32),
+        bulbRubberMat,
+      );
+      dropperBulb.position.y = bulbStartY;
+
+      const bottleBaseDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(bR * 0.88, 36),
+        faceMaterials.bottom,
+      );
+      bottleBaseDisc.rotation.x = Math.PI / 2;
+      bottleBaseDisc.position.y = -0.001;
+
+      bottleGroup.add(dropperCollar, dropperBulb, bottleBaseDisc);
+      const botBaseX = 0.44 * wScale;
+      const botBaseZ = 0.28 * wScale;
+      bottleGroup.position.set(botBaseX, 0, botBaseZ);
+      root.add(bottleGroup);
+
+      applyOpenAmount = (open) => {
+        const t = THREE.MathUtils.clamp(open, 0, 1);
+        neckBandGroup.position.y = t * 0.22 * hScale;
+        bottleGroup.position.set(
+          botBaseX + t * 0.14 * wScale,
+          0,
+          botBaseZ + t * 0.08 * wScale,
+        );
+        bottleGroup.rotation.y = t * 0.45;
+      };
+    } else {
+      // Cluster of 5 glossy translucent LDPE shrink film rolls on spiral-wound kraft cores
+      const { colorTex: filmSideTex, bumpTex: filmBumpTex } =
+        createShrinkFilmSideTextures(baseColor);
+      const coreOuterRatio = 0.36;
+      const coreInnerRatio = 0.27;
+      const filmEndTex = createShrinkFilmEndCapTexture(coreOuterRatio, baseColor);
+      const {
+        outerTex: kraftOuterTex,
+        innerTex: kraftInnerTex,
+        rimTex: kraftRimTex,
+      } = createKraftCoreTextures();
+
+      const isMatteRoll = finish === 'matte';
+      const filmBodyMat = new THREE.MeshPhysicalMaterial({
+        color: '#FFFFFF',
+        map: filmSideTex,
+        bumpMap: filmBumpTex,
+        bumpScale: 0.0042,
+        roughness: isMatteRoll ? 0.38 : 0.11,
+        metalness: 0.03,
+        clearcoat: isMatteRoll ? 0.32 : 1.0,
+        clearcoatRoughness: isMatteRoll ? 0.22 : 0.05,
+        ior: 1.5,
+        reflectivity: 0.94,
+        sheen: 0.32,
+        sheenRoughness: 0.26,
+        sheenColor: new THREE.Color('#FFFFFF'),
+        envMapIntensity: isMatteRoll ? 0.42 : 0.88,
+      });
+
+      const filmGlazeMat = new THREE.MeshPhysicalMaterial({
+        color: '#FFFFFF',
+        transparent: true,
+        opacity: isMatteRoll ? 0.05 : 0.14,
+        roughness: isMatteRoll ? 0.25 : 0.025,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.02,
+        envMapIntensity: 1.22,
+        depthWrite: false,
+      });
+
+      const filmEndMat = new THREE.MeshPhysicalMaterial({
+        color: '#FFFFFF',
+        map: filmEndTex,
+        roughness: isMatteRoll ? 0.44 : 0.24,
+        metalness: 0.02,
+        clearcoat: isMatteRoll ? 0.22 : 0.68,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 0.56,
+      });
+
+      const kraftOuterMat = new THREE.MeshStandardMaterial({
+        map: kraftOuterTex,
+        roughness: 0.88,
+        metalness: 0.0,
+      });
+      const kraftInnerMat = new THREE.MeshStandardMaterial({
+        map: kraftInnerTex,
+        roughness: 0.94,
+        metalness: 0.0,
+        side: THREE.BackSide,
+      });
+      const kraftRimMat = new THREE.MeshStandardMaterial({
+        map: kraftRimTex,
+        roughness: 0.88,
+        metalness: 0.0,
+      });
+
+      const makePlanarAnnulus = (rIn: number, rOut: number) => {
+        const geo = new THREE.RingGeometry(rIn, rOut, 56);
+        const pos = geo.attributes.position;
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+          uv.setXY(
+            i,
+            0.5 + pos.getX(i) / (rOut * 2),
+            0.5 + pos.getY(i) / (rOut * 2),
+          );
+        }
+        uv.needsUpdate = true;
+        return geo;
+      };
+
+      const buildFilmRoll = (
+        outerR: number,
+        rollLen: number,
+        protrudeBottom: boolean,
+      ) => {
+        const rollGroup = new THREE.Group();
+        const coreOutR = outerR * coreOuterRatio;
+        const coreInR = outerR * coreInnerRatio;
+        const chamfer = Math.min(0.015, outerR * 0.062);
+        const topProtrude = Math.max(0.018, outerR * 0.088);
+        const botProtrude = protrudeBottom ? topProtrude : 0.001;
+
+        // Lathe profile for rounded film roll shoulders + smooth cylindrical wrap
+        const pts: THREE.Vector2[] = [
+          new THREE.Vector2(coreOutR, 0),
+          new THREE.Vector2(outerR - chamfer, 0),
+          new THREE.Vector2(outerR - chamfer * 0.28, chamfer * 0.28),
+          new THREE.Vector2(outerR, chamfer),
+          new THREE.Vector2(outerR, rollLen - chamfer),
+          new THREE.Vector2(outerR - chamfer * 0.28, rollLen - chamfer * 0.28),
+          new THREE.Vector2(outerR - chamfer, rollLen),
+          new THREE.Vector2(coreOutR, rollLen),
+        ];
+        const latheGeo = new THREE.LatheGeometry(pts, 56);
+        const filmBody = new THREE.Mesh(latheGeo, filmBodyMat);
+        rollGroup.add(filmBody);
+
+        // Ultra-clear outer high-gloss LDPE specular glaze sleeve
+        const glazeMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(
+            outerR + 0.0008,
+            outerR + 0.0008,
+            Math.max(0.05, rollLen - chamfer * 1.9),
+            56,
+            1,
+            true,
+          ),
+          filmGlazeMat,
+        );
+        glazeMesh.position.y = rollLen / 2;
+        glazeMesh.userData.noCastShadow = true;
+        rollGroup.add(glazeMesh);
+
+        // Concentric tightly-wound film layer annular end-caps
+        const endGeo = makePlanarAnnulus(coreOutR, outerR - chamfer * 0.35);
+        const topEnd = new THREE.Mesh(endGeo, filmEndMat);
+        topEnd.rotation.x = -Math.PI / 2;
+        topEnd.position.y = rollLen + 0.0008;
+        const botEnd = new THREE.Mesh(endGeo, filmEndMat);
+        botEnd.rotation.x = Math.PI / 2;
+        botEnd.position.y = -0.0008;
+        rollGroup.add(topEnd, botEnd);
+
+        // Thick spiral-wound brown kraft cardboard core (protruding cleanly past film rim)
+        const totalCoreLen = rollLen + topProtrude + botProtrude;
+        const coreCenterY = (rollLen + topProtrude - botProtrude) / 2;
+
+        const coreOuterWall = new THREE.Mesh(
+          new THREE.CylinderGeometry(coreOutR, coreOutR, totalCoreLen, 40, 1, true),
+          kraftOuterMat,
+        );
+        coreOuterWall.position.y = coreCenterY;
+
+        const coreInnerBore = new THREE.Mesh(
+          new THREE.CylinderGeometry(coreInR, coreInR, totalCoreLen, 40, 1, true),
+          kraftInnerMat,
+        );
+        coreInnerBore.position.y = coreCenterY;
+
+        const coreRimGeo = makePlanarAnnulus(coreInR, coreOutR);
+        const topCoreRim = new THREE.Mesh(coreRimGeo, kraftRimMat);
+        topCoreRim.rotation.x = -Math.PI / 2;
+        topCoreRim.position.y = rollLen + topProtrude;
+        const botCoreRim = new THREE.Mesh(coreRimGeo, kraftRimMat);
+        botCoreRim.rotation.x = Math.PI / 2;
+        botCoreRim.position.y = -botProtrude;
+
+        rollGroup.add(coreOuterWall, coreInnerBore, topCoreRim, botCoreRim);
+        return rollGroup;
+      };
+
+      const wScale = THREE.MathUtils.clamp(W / 1.65, 0.86, 1.05);
+      const hScale = THREE.MathUtils.clamp(H / 1.20, 0.80, 1.08);
+
+      const standingSpecs = [
+        // Back Center Tallest Roll
+        { r: 0.255 * wScale, h: 1.18 * hScale, x: 0.14 * wScale, z: -0.47 * wScale },
+        // Front Right Tall Roll
+        { r: 0.255 * wScale, h: 0.94 * hScale, x: 0.56 * wScale, z: 0.02 * wScale },
+        // Mid Left Medium Roll
+        { r: 0.245 * wScale, h: 0.67 * hScale, x: -0.40 * wScale, z: -0.32 * wScale },
+        // Front Center Compact Roll
+        { r: 0.265 * wScale, h: 0.49 * hScale, x: 0.02 * wScale, z: 0.04 * wScale },
+      ];
+
+      const standingMeshes = standingSpecs.map((spec) => {
+        const mesh = buildFilmRoll(spec.r, spec.h, false);
+        mesh.position.set(spec.x, 0, spec.z);
+        root.add(mesh);
+        return { mesh, spec };
+      });
+
+      // Front Left Lying Roll centered along local Y, tilted toward front-right camera
+      const lyingR = 0.225 * wScale;
+      const lyingLen = 0.66 * wScale;
+      const lyingRoll = buildFilmRoll(lyingR, lyingLen, true);
+      lyingRoll.children.forEach((ch) => {
+        ch.position.y -= lyingLen / 2;
+      });
+      const lyingPivot = new THREE.Group();
+      lyingPivot.add(lyingRoll);
+      lyingPivot.rotation.order = 'YXZ';
+      lyingPivot.rotation.z = -Math.PI / 2;
+      lyingPivot.rotation.y = -0.52;
+      const lyingBaseX = -0.48 * wScale;
+      const lyingBaseZ = 0.44 * wScale;
+      lyingPivot.position.set(lyingBaseX, lyingR, lyingBaseZ);
+      root.add(lyingPivot);
+
+      applyOpenAmount = (open) => {
+        const t = THREE.MathUtils.clamp(open, 0, 1);
+        standingMeshes.forEach(({ mesh, spec }) => {
+          mesh.position.set(
+            spec.x * (1 + t * 0.22),
+            0,
+            spec.z * (1 + t * 0.22),
+          );
+        });
+        lyingPivot.position.set(
+          lyingBaseX * (1 + t * 0.20),
+          lyingR,
+          lyingBaseZ * (1 + t * 0.24),
+        );
+        lyingPivot.rotation.y = -0.52 - t * 0.36;
+      };
+    }
   } else if (archetype === 'label-bottle') {
     const radius = W * 0.46;
     const bottleH = H;
@@ -3490,6 +3813,7 @@ export const Mockup3DViewport = forwardRef<
     isPrecomposedCalendarFront = true,
     calendarMonthPhotos,
     artworkOrientation,
+    sizeId,
     onWebGLError,
   },
   ref,
@@ -4251,7 +4575,7 @@ export const Mockup3DViewport = forwardRef<
     const materials = faceMaterialsRef.current;
     if (!canvases || !textures || !materials) return;
 
-    const faceAspects = getProductFaceAspects(archetype, dimensions);
+    const faceAspects = getProductFaceAspects(archetype, dimensions, sizeId);
 
     const redrawCalendarMonths = (rawFrontImg: HTMLImageElement | null) => {
       const deck = calendarDeckRef.current;
@@ -4439,6 +4763,7 @@ export const Mockup3DViewport = forwardRef<
     isPrecomposedCalendarFront,
     calendarMonthPhotos,
     artworkOrientation,
+    sizeId,
   ]);
 
   // Rebuild composite 3D packaging model whenever archetype, dimensions, or baseColor changes
@@ -4486,6 +4811,7 @@ export const Mockup3DViewport = forwardRef<
       faceArtworks.front.backgroundColor,
       finish,
       calendarDeckRef.current,
+      sizeId,
     );
     holder.add(built.root);
     animRefsRef.current = built;
@@ -4516,6 +4842,7 @@ export const Mockup3DViewport = forwardRef<
     dimensions.depth,
     faceArtworks.front.backgroundColor,
     finish,
+    sizeId,
   ]);
 
   if (contextLost) {

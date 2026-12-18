@@ -191,9 +191,10 @@ export function MockupsPage({ onNavigate }: MockupsPageProps) {
             unit={unit}
             onSelectProduct={(nextPid, defaultSizeId) => {
               setStudioProductId(nextPid);
-              setSelectedSizeByProduct((prev) =>
-                prev[nextPid] ? prev : { ...prev, [nextPid]: defaultSizeId },
-              );
+              setSelectedSizeByProduct((prev) => ({
+                ...prev,
+                [nextPid]: defaultSizeId,
+              }));
             }}
             onSelectSize={(pid, sid) =>
               setSelectedSizeByProduct((prev) => ({ ...prev, [pid]: sid }))

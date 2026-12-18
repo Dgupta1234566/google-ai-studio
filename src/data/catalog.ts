@@ -224,7 +224,7 @@ export const PRODUCTS: ProductItem[] = [
     name: 'Shrink Film',
     category: 'Packaging',
     description:
-      'High-clarity POF and PVC shrink films for tamper-evident bundling and multipack sealing.',
+      'High-clarity POF and PVC shrink films, tamper-evident neck bands, and 360° printed shrink sleeves for jars, bottles & multipack sealing.',
     image: '/src/assets/images/shrink_film_packaging_1796111574866.jpg',
     specLabel: 'POF & PVC Rolls / Printed Sleeves',
   },

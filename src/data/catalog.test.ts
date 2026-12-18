@@ -281,6 +281,23 @@ test('3D studio profiles, 6 faces, and 4 sample mockups cover all 21 products', 
   assert.ok(orderSummary.includes('Monocarton'));
   assert.ok(orderSummary.includes('55 × 55 × 125 mm'));
   assert.ok(orderSummary.includes('Custom artwork'));
+
+  const shrinkSpec = getMockupByProductId('shrink-film')!;
+  assert.ok(shrinkSpec.standardSizes.some((s) => s.id === 'pof-12in'));
+  assert.ok(shrinkSpec.standardSizes.some((s) => s.id === 'full-sleeve'));
+  assert.ok(shrinkSpec.standardSizes.some((s) => s.id === 'neck-band'));
+  const printedSleeveSamples = getSampleMockupsForProduct(
+    'shrink-film',
+    parseDimensionsMm('140 × 165 mm', 'shrink-sleeve', 'full-sleeve'),
+    'vertical',
+    'full-sleeve',
+  );
+  assert.ok(printedSleeveSamples.some((s) => s.id === 'shr-printed-tub'));
+  assert.ok(printedSleeveSamples.some((s) => s.id === 'shr-printed-neck'));
+  const printedTub = printedSleeveSamples.find((s) => s.id === 'shr-printed-tub')!;
+  assert.ok(
+    decodeURIComponent(printedTub.faces.front).includes('360° PRINTED SHRINK SLEEVE'),
+  );
 });
 
 test('2026 calendar specs match real 2026 dates across all 12 months including 6-row May and August', () => {

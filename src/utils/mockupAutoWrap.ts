@@ -5,6 +5,7 @@ import {
   FaceArtworkMap,
   NormalizedBoxDimensions,
   getProductFaceAspects,
+  isPrintedShrinkSleeveSize,
 } from '../data/mockup3d';
 import {
   CALENDAR_TOP_ART_RATIO,
@@ -387,6 +388,7 @@ function renderTailoredSideCanvas(
   aspect: number,
   useFramedFront = false,
   artworkOrientation?: ArtworkOrientation,
+  sizeId?: string,
 ): string {
   const safeAspect = Math.max(0.08, Math.min(10.0, aspect || 1));
   const base = 780;
@@ -1363,8 +1365,208 @@ function renderTailoredSideCanvas(
     return c.toDataURL('image/png');
   }
 
-  // --- 6B-SHRINK. INDUSTRIAL LDPE / POF SHRINK FILM ROLLS (Pure Clean Glossy Film + Kraft Core, Zero Text) ---
+  // --- 6B-SHRINK. PRINTED SHRINK SLEEVE OR CLEAR LDPE / POF SHRINK FILM ROLLS ---
   if (archetype === 'shrink-sleeve') {
+    if (isPrintedShrinkSleeveSize(sizeId)) {
+      const cardBg = palette.isFramedLogo || isDarkBackground ? '#FFFFFF' : backgroundHex;
+      const drawContainedCard = (
+        cx: number,
+        cy: number,
+        cw: number,
+        ch: number,
+        innerPadRatio = 0.12,
+      ) => {
+        ctx.save();
+        ctx.fillStyle = cardBg;
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, ch, Math.max(4, Math.round(Math.min(cw, ch) * 0.06)));
+        ctx.fill();
+        ctx.strokeStyle = isDarkBackground ? 'rgba(255,255,255,0.35)' : subtleRule;
+        ctx.lineWidth = Math.max(1.5, Math.round(unit * 0.004));
+        ctx.stroke();
+        ctx.restore();
+        const padIn = Math.round(Math.min(cw, ch) * innerPadRatio);
+        drawCroppedArtworkThumb(
+          ctx,
+          img,
+          cx + padIn,
+          cy + padIn,
+          Math.max(8, cw - padIn * 2),
+          Math.max(8, ch - padIn * 2),
+          'contain',
+        );
+      };
+
+      if (faceId === 'top') {
+        // Repeating perforated cap tamper-evident neck band strip
+        ctx.fillStyle = backgroundHex;
+        ctx.fillRect(0, 0, W, H);
+        const topBand = Math.max(8, Math.round(H * 0.12));
+        const botBand = Math.round(H * 0.22);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(0, 0, W, topBand);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, H - botBand, W, botBand);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = Math.max(2, Math.round(H * 0.015));
+        ctx.setLineDash([10, 7]);
+        ctx.beginPath();
+        ctx.moveTo(0, H - botBand - Math.max(4, Math.round(H * 0.03)));
+        ctx.lineTo(W, H - botBand - Math.max(4, Math.round(H * 0.03)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const innerH = H - topBand - botBand;
+        const slotW = W / 4;
+        const cardW = Math.round(slotW * 0.78);
+        const cardH = Math.round(innerH * 0.74);
+        for (let i = 0; i < 4; i++) {
+          const sx = i * slotW;
+          const ex = sx + Math.round((slotW - cardW) / 2);
+          const ey = topBand + Math.round((innerH - cardH) / 2);
+          drawContainedCard(ex, ey, cardW, cardH, 0.14);
+          ctx.fillStyle = '#111318';
+          ctx.textAlign = 'center';
+          ctx.font = `800 ${Math.max(10, Math.round(botBand * 0.52))}px monospace`;
+          ctx.fillText(productName.toUpperCase(), sx + slotW / 2, H - botBand * 0.34, slotW * 0.84);
+        }
+        return c.toDataURL('image/png');
+      }
+
+      if (faceId === 'bottom') {
+        ctx.fillStyle = '#FAF8F4';
+        ctx.fillRect(0, 0, W, H);
+        const minSide = Math.min(W, H);
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = Math.max(6, Math.round(minSide * 0.035));
+        ctx.beginPath();
+        ctx.arc(W / 2, H / 2, minSide * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+        const logoW = Math.round(minSide * 0.46);
+        const logoH = Math.round(minSide * 0.30);
+        drawContainedCard(Math.round((W - logoW) / 2), Math.round(H * 0.24), logoW, logoH, 0.12);
+        ctx.fillStyle = '#111318';
+        ctx.textAlign = 'center';
+        ctx.font = `800 ${Math.max(12, Math.round(minSide * 0.055))}px Arial, sans-serif`;
+        ctx.fillText(productName.toUpperCase(), W / 2, H * 0.72, W * 0.62);
+        ctx.fillStyle = accentHex;
+        ctx.font = `700 ${Math.max(10, Math.round(minSide * 0.036))}px monospace`;
+        ctx.fillText('HEAT-SHRINK BASE SEAL', W / 2, H * 0.81, W * 0.62);
+        return c.toDataURL('image/png');
+      }
+
+      if (faceId === 'back') {
+        const headH = Math.round(H * 0.11);
+        const footH = Math.round(H * 0.11);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(0, 0, W, headH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.font = `800 ${Math.max(13, Math.round(headH * 0.46))}px monospace`;
+        ctx.fillText('PRODUCT SPECS & DIRECTIONS', W / 2, headH * 0.66, W - pad * 2);
+
+        const cardH = Math.round(H * 0.42);
+        const thumbS = Math.round(Math.min(W * 0.32, cardH * 0.56));
+        drawContainedCard(pad, Math.round(headH + pad * 0.7), thumbS, thumbS, 0.12);
+
+        ctx.textAlign = 'left';
+        const tx = pad + thumbS + Math.round(pad * 0.6);
+        const maxTw = W - tx - pad;
+        ctx.fillStyle = inkHex;
+        ctx.font = `900 ${Math.max(15, Math.round(unit * 0.068))}px Arial, sans-serif`;
+        ctx.fillText(productName.toUpperCase(), tx, headH + pad * 1.4, maxTw);
+        ctx.fillStyle = mutedInk;
+        ctx.font = `700 ${Math.max(10, Math.round(unit * 0.042))}px monospace`;
+        ctx.fillText(`360° PRINTED SHRINK SLEEVE`, tx, headH + pad * 2.3, maxTw);
+        ctx.fillText(`50μ ROTOGRAVURE PVC FILM`, tx, headH + pad * 3.1, maxTw);
+        ctx.fillText(sizeLabel.toUpperCase(), tx, headH + pad * 3.9, maxTw);
+
+        drawBarcode(ctx, pad, Math.round(H * 0.61), W - pad * 2, Math.round(H * 0.21), backgroundHex);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, H - footH, W, footH);
+        ctx.fillStyle = '#111318';
+        ctx.textAlign = 'center';
+        ctx.font = `800 ${Math.max(11, Math.round(footH * 0.48))}px monospace`;
+        ctx.fillText('EXCEL PRINT & PACKS · ROTOGRAVURE', W / 2, H - footH * 0.34, W - pad * 2);
+        return c.toDataURL('image/png');
+      }
+
+      if (faceId === 'left' || faceId === 'right') {
+        const footH = Math.round(H * 0.12);
+        ctx.save();
+        ctx.fillStyle = accentHex;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(W * 0.34, 0);
+        ctx.lineTo(W * 0.16, H - footH);
+        ctx.lineTo(0, H - footH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        const boxW = Math.round(W * 0.72);
+        const boxH = Math.round(H * 0.34);
+        drawContainedCard(Math.round(W * 0.16), Math.round(H * 0.14), boxW, boxH, 0.12);
+        ctx.fillStyle = inkHex;
+        ctx.textAlign = 'center';
+        ctx.font = `900 ${Math.max(14, Math.round(unit * 0.072))}px Arial, sans-serif`;
+        ctx.fillText(productName.toUpperCase(), W * 0.56, H * 0.64, W * 0.72);
+        ctx.fillStyle = accentHex;
+        ctx.font = `700 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
+        ctx.fillText(
+          faceId === 'left' ? '360° CONTOUR SLEEVE' : 'PERFORATED TAMPER SEAL',
+          W * 0.56,
+          H * 0.74,
+          W * 0.72,
+        );
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, H - footH, W, footH);
+        ctx.fillStyle = '#111318';
+        ctx.font = `800 ${Math.max(10, Math.round(footH * 0.44))}px monospace`;
+        ctx.fillText(sizeLabel.toUpperCase(), W / 2, H - footH * 0.34, W - pad * 1.4);
+        return c.toDataURL('image/png');
+      }
+
+      // Front hero sleeve wrap (diagonal accent split + contrast-safe hero brand panel)
+      const bandTop = Math.round(H * 0.085);
+      const footH = Math.round(H * 0.125);
+      ctx.fillStyle = backgroundHex;
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.fillStyle = accentHex;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.58, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, H - footH);
+      ctx.lineTo(W * 0.74, H - footH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillRect(0, 0, W, bandTop);
+
+      const artW = Math.round(W * 0.80);
+      const artH = Math.round(H * 0.46);
+      const artX = Math.round((W - artW) / 2);
+      const artY = Math.round(bandTop + (H - bandTop - footH - artH) / 2 - H * 0.02);
+      if (palette.isFramedLogo || useFramedFront || isDarkBackground) {
+        drawContainedCard(artX, artY, artW, artH, 0.12);
+      } else {
+        drawCroppedArtworkThumb(ctx, img, artX, artY, artW, artH, 'contain');
+      }
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, H - footH, W, footH);
+      ctx.fillStyle = '#111318';
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.max(13, Math.round(footH * 0.42))}px Arial, sans-serif`;
+      ctx.fillText(`${productName.toUpperCase()} · ${sizeLabel.toUpperCase()}`, W / 2, H - footH * 0.36, W - pad * 2);
+      return c.toDataURL('image/png');
+    }
+
     const filmBase = '#F4F7FA';
     if (faceId === 'top' || faceId === 'bottom') {
       const minSide = Math.min(W, H);
@@ -2147,6 +2349,7 @@ export async function buildFullSixSideMockupFromPhoto(
   sizeLabel: string,
   dimensions?: NormalizedBoxDimensions,
   artworkOrientation?: ArtworkOrientation,
+  sizeId?: string,
 ): Promise<{ faceMap: FaceArtworkMap; palette: ExtractedPhotoPalette }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
@@ -2157,7 +2360,7 @@ export async function buildFullSixSideMockupFromPhoto(
   });
 
   const palette = extractPaletteFromImage(img);
-  const faceAspects = getProductFaceAspects(archetype, dimensions);
+  const faceAspects = getProductFaceAspects(archetype, dimensions, sizeId);
 
   const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
   const frontAspect = faceAspects.front || 1;
@@ -2199,6 +2402,7 @@ export async function buildFullSixSideMockupFromPhoto(
             faceAspects[faceId] || 1,
             useFramedFront,
             artworkOrientation,
+            sizeId,
           ),
     fit: 'cover' as const,
     scale: 1,

@@ -403,16 +403,34 @@ export function MockupVisual({
   photoFit = 'cover',
 }: MockupVisualProps) {
   if (viewMode === 'photo' && product.image) {
+    const isPrintedShrinkSleeve =
+      product.id === 'shrink-film' &&
+      (selectedSize.id === 'full-sleeve' || selectedSize.id === 'neck-band');
+    const photoSrc = isPrintedShrinkSleeve
+      ? '/assets/aistudio/PRINTED_SHRINK_SLEEVE_007e71d5.jpg'
+      : product.image;
+    const effectiveFit = isPrintedShrinkSleeve ? 'contain' : photoFit;
+
     return (
-      <img
-        src={product.image}
-        alt={product.name}
-        referrerPolicy="no-referrer"
-        decoding="async"
-        className={`w-full h-full contrast-[1.06] saturate-[1.08] ${
-          photoFit === 'contain' ? 'object-contain p-3 sm:p-4' : 'object-cover'
+      <div
+        className={`w-full h-full ${
+          isPrintedShrinkSleeve ? 'bg-white flex items-center justify-center' : ''
         }`}
-      />
+      >
+        <img
+          src={photoSrc}
+          alt={
+            isPrintedShrinkSleeve
+              ? `${product.name} — ${selectedSize.label}`
+              : product.name
+          }
+          referrerPolicy="no-referrer"
+          decoding="async"
+          className={`w-full h-full contrast-[1.06] saturate-[1.08] ${
+            effectiveFit === 'contain' ? 'object-contain p-3 sm:p-4' : 'object-cover'
+          }`}
+        />
+      </div>
     );
   }
 

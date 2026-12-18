@@ -5,7 +5,6 @@ import { AppRoute } from '../components/Navbar';
 import { CtaBanner } from '../components/CtaBanner';
 import { ProductVisual } from '../components/ProductVisual';
 import { ClientLogo } from '../components/ClientLogos';
-import { ClientMarquee } from '../components/ClientMarquee';
 
 interface HomePageProps {
   onNavigate: (path: AppRoute) => void;
@@ -287,7 +286,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
       </section>
 
       <CtaBanner onNavigate={onNavigate} />
-      <ClientMarquee onNavigate={onNavigate} />
     </div>
   );
 }

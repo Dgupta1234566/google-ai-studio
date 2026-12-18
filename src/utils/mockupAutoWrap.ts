@@ -1632,11 +1632,99 @@ function renderTailoredSideCanvas(
     return c.toDataURL('image/png');
   }
 
-  // --- 6C. STANDING DISPLAYS / STANDEES / TENTS / BUNTINGS / HANG TAGS / LEAFLETS ---
+  // --- 6B-TRI. CURVED TRIANGULAR BUNTING GARLAND (Fit artwork cleanly inside triangle pennant) ---
+  if (archetype === 'bunting-banner') {
+    if (faceId === 'front' || faceId === 'back') {
+      const bandH = Math.round(H * 0.085);
+      ctx.fillStyle = backgroundHex;
+      ctx.fillRect(0, 0, W, H);
+
+      // Top stitched ribbon header bar
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, W, bandH);
+      if (faceId === 'back') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.font = `700 ${Math.max(12, Math.round(bandH * 0.44))}px monospace`;
+        ctx.fillText('DOUBLE-SIDED BUNTING', W / 2, bandH * 0.64, W * 0.78);
+      }
+
+      // Subtle inner triangular border matching the die-cut flag contour
+      ctx.strokeStyle = accentHex;
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.065, H * 0.098);
+      ctx.lineTo(W * 0.935, H * 0.098);
+      ctx.lineTo(W * 0.5, H * 0.905);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Fit uploaded image completely inside the wide upper portion of the triangle (no corner cropping)
+      const artX = Math.round(W * 0.24);
+      const artY = Math.round(H * 0.115);
+      const artW = Math.round(W * 0.52);
+      const artH = Math.round(H * 0.365);
+      drawArtworkBox(ctx, img, artX, artY, artW, artH, backgroundHex, 'contain', 0.06);
+
+      // Narrowing-safe triangle typography below artwork
+      ctx.fillStyle = inkHex;
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.max(14, Math.round(unit * 0.068))}px Arial, sans-serif`;
+      ctx.fillText(productName.toUpperCase(), W / 2, H * 0.555, W * 0.37);
+
+      ctx.fillStyle = faceId === 'front' ? accentHex : mutedInk;
+      ctx.font = `700 ${Math.max(10, Math.round(unit * 0.036))}px monospace`;
+      ctx.fillText(
+        faceId === 'front' ? sizeLabel.toUpperCase() : 'EXCEL PRINT',
+        W / 2,
+        H * 0.635,
+        W * 0.26,
+      );
+
+      // Small accent diamond motif inside lower triangle vertex (uniform flag body down to sharp point)
+      ctx.save();
+      ctx.fillStyle = accentHex;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, H * 0.695);
+      ctx.lineTo(W * 0.525, H * 0.725);
+      ctx.lineTo(W * 0.5, H * 0.755);
+      ctx.lineTo(W * 0.475, H * 0.725);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Subtle dashed die-line for 2D preview clarity
+      ctx.save();
+      ctx.strokeStyle = inkHex;
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W / 2, H);
+      ctx.lineTo(W, 0);
+      ctx.stroke();
+      ctx.restore();
+      return c.toDataURL('image/png');
+    }
+
+    // Cardstock side/top edges for triangle bunting flags
+    ctx.fillStyle = faceId === 'top' || faceId === 'bottom' ? accentHex : backgroundHex;
+    ctx.fillRect(0, 0, W, H);
+    if (faceId === 'left' || faceId === 'right') {
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, W, Math.round(H * 0.085));
+    }
+    return c.toDataURL('image/png');
+  }
+
+  // --- 6C. STANDING DISPLAYS / STANDEES / TENTS / HANG TAGS / LEAFLETS ---
   if (
     archetype === 'tent-card' ||
     archetype === 'rollup-standee' ||
-    archetype === 'bunting-banner' ||
     archetype === 'hang-tag' ||
     archetype === 'folded-leaflet'
   ) {
@@ -1830,52 +1918,6 @@ function renderTailoredSideCanvas(
         );
         return c.toDataURL('image/png');
       }
-    }
-    if (archetype === 'bunting-banner' && faceId === 'back') {
-      const bandH = Math.round(H * 0.085);
-      const footH = Math.round(H * 0.095);
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(0, 0, W, bandH);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'center';
-      ctx.font = `800 ${Math.max(14, Math.round(bandH * 0.48))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), W / 2, bandH * 0.65, W - pad * 1.6);
-
-      const heroH = Math.round(H * 0.36);
-      drawArtworkBox(ctx, img, pad, bandH + pad * 0.5, W - pad * 2, heroH, backgroundHex, 'contain', 0.08);
-
-      ctx.fillStyle = inkHex;
-      ctx.font = `800 ${Math.max(14, Math.round(unit * 0.072))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), W / 2, bandH + heroH + pad * 1.4, W - pad * 2);
-      ctx.fillStyle = mutedInk;
-      ctx.font = `600 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
-      ctx.fillText(`${sizeLabel.toUpperCase()} · DOUBLE-SIDED BUNTING`, W / 2, bandH + heroH + pad * 2.2, W - pad * 2);
-
-      ctx.fillStyle = inkHex;
-      ctx.fillRect(0, H - footH, W, footH);
-      ctx.fillStyle = backgroundHex;
-      ctx.font = `700 ${Math.max(11, Math.round(footH * 0.42))}px monospace`;
-      ctx.fillText('EXCEL PRINT & PACKS', W / 2, H - footH * 0.34, W - pad * 2);
-      return c.toDataURL('image/png');
-    }
-    if (archetype === 'bunting-banner' && faceId === 'bottom') {
-      const minSide = Math.min(W, H);
-      ctx.fillStyle = '#181B22';
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      ctx.arc(W / 2, H / 2, minSide * 0.42, 0, Math.PI * 2);
-      ctx.stroke();
-      drawCircularLogoBadge(ctx, img, W / 2, H * 0.48, minSide * 0.145, backgroundHex, accentHex);
-      ctx.fillStyle = '#FAF8F4';
-      ctx.textAlign = 'center';
-      ctx.font = `900 ${Math.max(15, Math.round(unit * 0.062))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), W / 2, H * 0.25, W * 0.56);
-      ctx.fillStyle = accentHex;
-      ctx.font = `700 ${Math.max(12, Math.round(unit * 0.040))}px monospace`;
-      ctx.fillText('STAND BASE', W / 2, H * 0.77, W * 0.56);
-      return c.toDataURL('image/png');
     }
     if (archetype === 'hang-tag' && faceId === 'back') {
       // Keep brass eyelet collar zone [0..13%] clear of text
@@ -2365,7 +2407,9 @@ export async function buildFullSixSideMockupFromPhoto(
   const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
   const frontAspect = faceAspects.front || 1;
   const aspectRatioDiff = Math.max(imgAspect / frontAspect, frontAspect / imgAspect);
-  const useFramedFront = palette.isFramedLogo || aspectRatioDiff > 1.38;
+  const useFramedFront =
+    palette.isFramedLogo ||
+    aspectRatioDiff > (archetype === 'folded-leaflet' ? 1.15 : 1.38);
 
   const needsCustomFront =
     useFramedFront ||
@@ -2376,6 +2420,7 @@ export async function buildFullSixSideMockupFromPhoto(
     archetype === 'promo-pen' ||
     archetype === 'shrink-sleeve' ||
     archetype === 'carry-bag' ||
+    archetype === 'bunting-banner' ||
     archetype === 'dangler-drop';
 
   const rawFrontIsHorizontal = img.naturalWidth >= img.naturalHeight;

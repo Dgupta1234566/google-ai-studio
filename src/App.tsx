@@ -7,6 +7,7 @@ import { MockupsPage } from './pages/MockupsPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { ContactPage } from './pages/ContactPage';
+import { ClientMarquee } from './components/ClientMarquee';
 
 const ROUTE_TITLES: Record<AppRoute, string> = {
   '/': 'Excel Print and Packs Pvt. Ltd. | Printing, Packaging & Promotion',
@@ -94,6 +95,7 @@ export default function App() {
         )}
       </main>
 
+      <ClientMarquee onNavigate={(path) => navigate(path)} />
       <Footer onNavigate={(path) => navigate(path)} />
     </div>
   );

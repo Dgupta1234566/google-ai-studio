@@ -859,12 +859,12 @@ export function getProductFaceAspects(
 
   if (archetype === 'bunting-banner') {
     return {
-      front: 0.28 / 0.42,
-      back: 0.28 / 0.42,
+      front: W / H,
+      back: W / H,
       left: 0.14,
       right: 0.14,
       top: 8.5,
-      bottom: 1,
+      bottom: 8.5,
     };
   }
 
@@ -906,6 +906,78 @@ function calcPanelCanvas(aspect: number): {
 function fitFontSize(text: string, maxPx: number, maxWidthPx: number, widthRatio = 0.62): number {
   const safeLen = Math.max(4, text.length);
   return Math.max(9, Math.floor(Math.min(maxPx, maxWidthPx / (safeLen * widthRatio))));
+}
+
+function splitIntoBalancedTwoLines(text: string): [string, string] | null {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  let bestIdx = 1;
+  let bestMaxLen = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const maxLen = Math.max(a.length, b.length);
+    if (maxLen < bestMaxLen) {
+      bestMaxLen = maxLen;
+      bestIdx = i;
+    }
+  }
+  return [words.slice(0, bestIdx).join(' '), words.slice(bestIdx).join(' ')];
+}
+
+function renderFittedSvgText(opts: {
+  text: string;
+  x: number;
+  y: number;
+  maxWidth: number;
+  maxFontSize: number;
+  minFontSize?: number;
+  anchor?: 'start' | 'middle' | 'end';
+  fontFamily: string;
+  fontWeight?: string | number;
+  fill: string;
+  widthRatio?: number;
+  lineHeight?: number;
+  maxLines?: number;
+}): { svg: string; linesCount: number; fontSize: number } {
+  const raw = opts.text.trim();
+  const safeText = esc(raw);
+  const ratio = opts.widthRatio ?? (opts.fontFamily.includes('mono') ? 0.68 : 0.76);
+  const anchor = opts.anchor ?? 'middle';
+  const weight = opts.fontWeight ?? 'bold';
+  const lh = opts.lineHeight ?? 1.18;
+  const minFs = opts.minFontSize ?? 9;
+  const singleFs = Math.max(minFs, fitFontSize(raw, opts.maxFontSize, opts.maxWidth, ratio));
+
+  if ((opts.maxLines ?? 2) >= 2 && singleFs < opts.maxFontSize * 0.78) {
+    const split = splitIntoBalancedTwoLines(raw);
+    if (split) {
+      const [l1, l2] = split;
+      const twoFs = Math.max(
+        minFs,
+        Math.min(
+          fitFontSize(l1, opts.maxFontSize * 0.94, opts.maxWidth, ratio),
+          fitFontSize(l2, opts.maxFontSize * 0.94, opts.maxWidth, ratio),
+        ),
+      );
+      if (twoFs > singleFs) {
+        const y1 = opts.y - twoFs * (lh * 0.42);
+        const y2 = y1 + twoFs * lh;
+        return {
+          linesCount: 2,
+          fontSize: twoFs,
+          svg: `<text x="${opts.x.toFixed(1)}" y="${y1.toFixed(1)}" text-anchor="${anchor}" font-family="${opts.fontFamily}" font-size="${twoFs}" font-weight="${weight}" fill="${opts.fill}">${esc(l1)}</text>
+                <text x="${opts.x.toFixed(1)}" y="${y2.toFixed(1)}" text-anchor="${anchor}" font-family="${opts.fontFamily}" font-size="${twoFs}" font-weight="${weight}" fill="${opts.fill}">${esc(l2)}</text>`,
+        };
+      }
+    }
+  }
+
+  return {
+    linesCount: 1,
+    fontSize: singleFs,
+    svg: `<text x="${opts.x.toFixed(1)}" y="${opts.y.toFixed(1)}" text-anchor="${anchor}" font-family="${opts.fontFamily}" font-size="${singleFs}" font-weight="${weight}" fill="${opts.fill}">${safeText}</text>`,
+  };
 }
 
 function renderSvgBarcode(
@@ -1566,39 +1638,35 @@ function buildSixSampleFaces(
     };
   }
 
-  // ── 6B. BOUTIQUE PAPER CARRY BAG (Flared faces, V-folded gussets, cuffs & folded base) ──
+  // ── 6B. BOUTIQUE PAPER CARRY BAG (Real 3D Gussets, Turned-in Cuffs & Handles) ──
   if (archetype === 'carry-bag') {
     const bagHorizontal = artworkOrientation === 'horizontal';
     const bagBody = bagHorizontal
-      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.25, f.vh * 0.48, Math.min((f.vw * 0.26) / 210, (f.vh * 0.48) / 200) * 0.90)}
-         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.48, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.48)}" font-weight="bold" fill="${accent}">${sub}</text>`
-      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.40, Math.min(f.vw / 500, f.vh / 520) * 0.96)}
-         <text x="${f.vw / 2}" y="${(f.vh * 0.68).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.80, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-         <text x="${f.vw / 2}" y="${(f.vh * 0.77).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.80)}" font-weight="bold" fill="${accent}">${sub}</text>`;
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.25, f.vh * 0.48, Math.min((f.vw * 0.24) / 210, (f.vh * 0.42) / 200) * 0.9)}
+         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.48, 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${(f.vw * 0.42).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.48, 0.66)}" font-weight="bold" fill="${accent}">${sub}</text>`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.43, Math.min(f.vw / 500, f.vh / 520) * 0.86)}
+         <text x="${f.vw / 2}" y="${(f.vh * 0.66).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.095, f.vw * 0.80, 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
+         <text x="${f.vw / 2}" y="${(f.vh * 0.74).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.044, f.vw * 0.80, 0.66)}" font-weight="bold" fill="${accent}">${sub}</text>`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
-      <line x1="0" y1="${(f.vh * 0.085).toFixed(1)}" x2="${f.vw}" y2="${(f.vh * 0.085).toFixed(1)}" stroke="${ink}" stroke-opacity="0.16" stroke-width="2"/>
-      <rect x="${Math.round(f.vw * 0.06)}" y="${Math.round(f.vh * 0.12)}" width="${Math.round(f.vw * 0.88)}" height="${Math.round(f.vh * 0.72)}" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="3"/>
-      <circle cx="${(f.vw * 0.28).toFixed(1)}" cy="${(f.vh * 0.048).toFixed(1)}" r="${Math.max(4, Math.round(f.unit * 0.014))}" fill="${ink}" fill-opacity="0.35"/>
-      <circle cx="${(f.vw * 0.72).toFixed(1)}" cy="${(f.vh * 0.048).toFixed(1)}" r="${Math.max(4, Math.round(f.unit * 0.014))}" fill="${ink}" fill-opacity="0.35"/>
+      <line x1="0" y1="${(f.vh * 0.095).toFixed(1)}" x2="${f.vw}" y2="${(f.vh * 0.095).toFixed(1)}" stroke="${ink}" stroke-opacity="0.14" stroke-width="1.5"/>
+      <rect x="${Math.round(f.vw * 0.06)}" y="${Math.round(f.vh * 0.13)}" width="${Math.round(f.vw * 0.88)}" height="${Math.round(f.vh * 0.71)}" fill="none" stroke="${accent}" stroke-opacity="0.28" stroke-width="2.5"/>
       ${bagBody}
       <rect x="0" y="${Math.round(f.vh * 0.90)}" width="${f.vw}" height="${Math.round(f.vh * 0.10)}" fill="${ink}"/>
-      <text x="${f.vw / 2}" y="${(f.vh * 0.965).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.040, f.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
+      <text x="${f.vw / 2}" y="${(f.vh * 0.965).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.040, f.vw * 0.86, 0.66)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
 
     const back = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.vw} ${b.vh}">
       <rect width="${b.vw}" height="${b.vh}" fill="${bg}"/>
-      <line x1="0" y1="${(b.vh * 0.085).toFixed(1)}" x2="${b.vw}" y2="${(b.vh * 0.085).toFixed(1)}" stroke="${ink}" stroke-opacity="0.16" stroke-width="2"/>
-      <circle cx="${(b.vw * 0.28).toFixed(1)}" cy="${(b.vh * 0.048).toFixed(1)}" r="${Math.max(4, Math.round(b.unit * 0.014))}" fill="${ink}" fill-opacity="0.35"/>
-      <circle cx="${(b.vw * 0.72).toFixed(1)}" cy="${(b.vh * 0.048).toFixed(1)}" r="${Math.max(4, Math.round(b.unit * 0.014))}" fill="${ink}" fill-opacity="0.35"/>
-      ${renderMotifArt(seed.motif, accent, ink, b.vw / 2, b.vh * 0.34, Math.min(b.vw / 560, b.vh / 580) * 0.72)}
-      <text x="${b.vw / 2}" y="${(b.vh * 0.56).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, b.unit * 0.084, b.vw * 0.80, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${b.vw / 2}" y="${(b.vh * 0.64).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, b.unit * 0.042, b.vw * 0.80)}" font-weight="bold" fill="${muted}">${sub}</text>
-      <rect x="${Math.round(b.vw * 0.18)}" y="${Math.round(b.vh * 0.72)}" width="${Math.round(b.vw * 0.64)}" height="${Math.round(b.vh * 0.08)}" fill="none" stroke="${divider}" stroke-width="2"/>
-      <text x="${b.vw / 2}" y="${(b.vh * 0.772).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('EXCEL PRINT & PACKS', b.unit * 0.036, b.vw * 0.58)}" font-weight="bold" fill="${ink}">EXCEL PRINT &amp; PACKS</text>
+      <line x1="0" y1="${(b.vh * 0.095).toFixed(1)}" x2="${b.vw}" y2="${(b.vh * 0.095).toFixed(1)}" stroke="${ink}" stroke-opacity="0.14" stroke-width="1.5"/>
+      ${renderMotifArt(seed.motif, accent, ink, b.vw / 2, b.vh * 0.39, Math.min(b.vw / 560, b.vh / 580) * 0.68)}
+      <text x="${b.vw / 2}" y="${(b.vh * 0.59).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, b.unit * 0.084, b.vw * 0.80, 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
+      <text x="${b.vw / 2}" y="${(b.vh * 0.67).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, b.unit * 0.040, b.vw * 0.80, 0.66)}" font-weight="bold" fill="${muted}">${sub}</text>
+      <rect x="${Math.round(b.vw * 0.18)}" y="${Math.round(b.vh * 0.73)}" width="${Math.round(b.vw * 0.64)}" height="${Math.round(b.vh * 0.075)}" fill="none" stroke="${divider}" stroke-width="2"/>
+      <text x="${b.vw / 2}" y="${(b.vh * 0.78).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('EXCEL PRINT & PACKS', b.unit * 0.036, b.vw * 0.58, 0.66)}" font-weight="bold" fill="${ink}">EXCEL PRINT &amp; PACKS</text>
       <rect x="0" y="${Math.round(b.vh * 0.90)}" width="${b.vw}" height="${Math.round(b.vh * 0.10)}" fill="${accent}"/>
-      <text x="${b.vw / 2}" y="${(b.vh * 0.965).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, b.unit * 0.040, b.vw * 0.86)}" font-weight="bold" fill="#FFFFFF">${badge}</text>
+      <text x="${b.vw / 2}" y="${(b.vh * 0.965).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, b.unit * 0.040, b.vw * 0.86, 0.66)}" font-weight="bold" fill="#FFFFFF">${badge}</text>
     </svg>`);
 
     const gussetSvg = (panel: { vw: number; vh: number; unit: number }, label: string) =>
@@ -1609,8 +1677,8 @@ function buildSixSampleFaces(
         <line x1="${(panel.vw / 2).toFixed(1)}" y1="0" x2="${(panel.vw / 2).toFixed(1)}" y2="${(panel.vh * 0.87).toFixed(1)}" stroke="${ink}" stroke-opacity="0.28" stroke-width="2.5" stroke-dasharray="10 6"/>
         <polyline points="0,${panel.vh} ${(panel.vw / 2).toFixed(1)},${(panel.vh * 0.87).toFixed(1)} ${panel.vw},${panel.vh}" fill="none" stroke="${ink}" stroke-opacity="0.28" stroke-width="2.5"/>
         ${renderMotifArt(seed.motif, accent, ink, panel.vw / 2, panel.vh * 0.255, Math.min(panel.vw / 320, panel.vh / 640) * 0.56)}
-        <text x="${panel.vw / 2}" y="${(panel.vh * 0.48).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, panel.unit * 0.105, panel.vw * 0.82)}" font-weight="900" fill="${ink}">${brand}</text>
-        <text x="${panel.vw / 2}" y="${(panel.vh * 0.59).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(label, panel.unit * 0.054, panel.vw * 0.82)}" font-weight="bold" fill="${accent}">${esc(label)}</text>
+        <text x="${panel.vw / 2}" y="${(panel.vh * 0.48).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, panel.unit * 0.105, panel.vw * 0.80, 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
+        <text x="${panel.vw / 2}" y="${(panel.vh * 0.59).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(label, panel.unit * 0.054, panel.vw * 0.80, 0.66)}" font-weight="bold" fill="${accent}">${esc(label)}</text>
         <rect x="0" y="${Math.round(panel.vh * 0.92)}" width="${panel.vw}" height="${Math.round(panel.vh * 0.08)}" fill="${ink}"/>
       </svg>`);
 
@@ -1618,10 +1686,8 @@ function buildSixSampleFaces(
       <rect width="${t.vw}" height="${t.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${t.vw}" height="${Math.round(t.vh * 0.18)}" fill="${accent}"/>
       <rect x="0" y="${Math.round(t.vh * 0.82)}" width="${t.vw}" height="${Math.round(t.vh * 0.18)}" fill="${accent}"/>
-      <circle cx="${(t.vw * 0.28).toFixed(1)}" cy="${(t.vh * 0.50).toFixed(1)}" r="${Math.max(4, Math.round(t.vh * 0.07))}" fill="${ink}" fill-opacity="0.32"/>
-      <circle cx="${(t.vw * 0.72).toFixed(1)}" cy="${(t.vh * 0.50).toFixed(1)}" r="${Math.max(4, Math.round(t.vh * 0.07))}" fill="${ink}" fill-opacity="0.32"/>
       ${renderMotifArt(seed.motif, accent, ink, t.vw * 0.365, t.vh * 0.50, Math.min(t.vw / 1800, t.vh / 215))}
-      <text x="${(t.vw * 0.54).toFixed(1)}" y="${(t.vh * 0.52).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, t.vh * 0.34, t.vw * 0.26)}" font-weight="900" fill="${ink}">${brand}</text>
+      <text x="${(t.vw * 0.54).toFixed(1)}" y="${(t.vh * 0.52).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, t.vh * 0.34, t.vw * 0.28, 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
     </svg>`);
 
     const bagBottomSvg = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bot.vw} ${bot.vh}">
@@ -1753,35 +1819,114 @@ function buildSixSampleFaces(
   // ── 6C. FOLDED TRI-FOLD BROCHURE / LEAFLET (3 Full-Height Proportional Wings) ──
   if (archetype === 'folded-leaflet') {
     const leafletHorizontal = artworkOrientation === 'horizontal';
+    const frontBrandHoriz = renderFittedSvgText({
+      text: seed.brand,
+      x: f.vw * 0.41,
+      y: f.vh * 0.45,
+      maxWidth: f.vw * 0.49,
+      maxFontSize: f.unit * 0.102,
+      anchor: 'start',
+      fontFamily: 'Arial, sans-serif',
+      fontWeight: 900,
+      fill: ink,
+      widthRatio: 0.76,
+      maxLines: 2,
+    });
+    const frontSubHoriz = renderFittedSvgText({
+      text: seed.subtitle,
+      x: f.vw * 0.41,
+      y: frontBrandHoriz.linesCount === 2 ? f.vh * 0.61 : f.vh * 0.58,
+      maxWidth: f.vw * 0.49,
+      maxFontSize: f.unit * 0.048,
+      anchor: 'start',
+      fontFamily: 'monospace',
+      fontWeight: 'bold',
+      fill: accent,
+      widthRatio: 0.68,
+      maxLines: 2,
+    });
+    const frontBrandVert = renderFittedSvgText({
+      text: seed.brand,
+      x: f.vw / 2,
+      y: f.vh * 0.64,
+      maxWidth: f.vw * 0.78,
+      maxFontSize: f.unit * 0.112,
+      anchor: 'middle',
+      fontFamily: 'Arial, sans-serif',
+      fontWeight: 900,
+      fill: ink,
+      widthRatio: 0.76,
+      maxLines: 2,
+    });
+    const frontSubVert = renderFittedSvgText({
+      text: seed.subtitle,
+      x: f.vw / 2,
+      y: frontBrandVert.linesCount === 2 ? f.vh * 0.78 : f.vh * 0.75,
+      maxWidth: f.vw * 0.78,
+      maxFontSize: f.unit * 0.050,
+      anchor: 'middle',
+      fontFamily: 'monospace',
+      fontWeight: 'bold',
+      fill: accent,
+      widthRatio: 0.68,
+      maxLines: 2,
+    });
+
     const leafletInner = leafletHorizontal
-      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.24, f.vh * 0.49, Math.min((f.vw * 0.26) / 210, (f.vh * 0.50) / 200) * 0.90)}
-         <text x="${(f.vw * 0.41).toFixed(1)}" y="${(f.vh * 0.46).toFixed(1)}" text-anchor="start" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.105, f.vw * 0.52, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-         <text x="${(f.vw * 0.41).toFixed(1)}" y="${(f.vh * 0.58).toFixed(1)}" text-anchor="start" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.050, f.vw * 0.52)}" font-weight="bold" fill="${accent}">${sub}</text>`
-      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.36, Math.min(f.vw / 420, f.vh / 480) * 0.96)}
-         <text x="${f.vw / 2}" y="${(f.vh * 0.67).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, f.unit * 0.11, f.vw * 0.84, 0.63)}" font-weight="900" fill="${ink}">${brand}</text>
-         <text x="${f.vw / 2}" y="${(f.vh * 0.76).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(sub, f.unit * 0.052, f.vw * 0.84)}" font-weight="bold" fill="${accent}">${sub}</text>`;
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.23, f.vh * 0.49, Math.min((f.vw * 0.25) / 210, (f.vh * 0.48) / 200) * 0.88)}
+         ${frontBrandHoriz.svg}
+         ${frontSubHoriz.svg}`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.35, Math.min(f.vw / 420, f.vh / 480) * 0.94)}
+         ${frontBrandVert.svg}
+         ${frontSubVert.svg}`;
     const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
       <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${f.vw}" height="${Math.round(f.vh * 0.09)}" fill="${accent}"/>
       <rect x="0" y="${Math.round(f.vh * 0.89)}" width="${f.vw}" height="${Math.round(f.vh * 0.11)}" fill="${ink}"/>
       ${leafletInner}
-      <text x="${f.vw / 2}" y="${(f.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.048, f.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
+      <text x="${f.vw / 2}" y="${(f.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, f.unit * 0.046, f.vw * 0.80, 0.68)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
 
+    const backBrand = renderFittedSvgText({
+      text: seed.brand,
+      x: b.vw / 2,
+      y: b.vh * 0.355,
+      maxWidth: b.vw * 0.78,
+      maxFontSize: b.unit * 0.088,
+      anchor: 'middle',
+      fontFamily: 'Arial, sans-serif',
+      fontWeight: 900,
+      fill: ink,
+      widthRatio: 0.76,
+      maxLines: 2,
+    });
+    const backSub = renderFittedSvgText({
+      text: seed.subtitle,
+      x: b.vw / 2,
+      y: backBrand.linesCount === 2 ? b.vh * 0.448 : b.vh * 0.425,
+      maxWidth: b.vw * 0.78,
+      maxFontSize: b.unit * 0.046,
+      anchor: 'middle',
+      fontFamily: 'monospace',
+      fontWeight: 'bold',
+      fill: accent,
+      widthRatio: 0.68,
+      maxLines: 1,
+    });
     const back = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.vw} ${b.vh}">
       <rect width="${b.vw}" height="${b.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${b.vw}" height="${Math.round(b.vh * 0.09)}" fill="${accent}"/>
-      <text x="${b.vw / 2}" y="${(b.vh * 0.06).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize('CONTACT & SPECS', b.unit * 0.065, b.vw * 0.86)}" font-weight="900" fill="#FFFFFF">CONTACT &amp; SPECS</text>
-      ${renderMotifArt(seed.motif, accent, ink, b.vw / 2, b.vh * 0.21, Math.min(b.vw / 480, b.vh / 580) * 0.58)}
-      <text x="${Math.round(b.vw * 0.10)}" y="${(b.vh * 0.37).toFixed(1)}" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, b.unit * 0.088, b.vw * 0.80)}" font-weight="900" fill="${ink}">${brand}</text>
-      <text x="${Math.round(b.vw * 0.10)}" y="${(b.vh * 0.435).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(sub, b.unit * 0.048, b.vw * 0.80)}" fill="${accent}">${sub}</text>
-      <line x1="${Math.round(b.vw * 0.10)}" y1="${(b.vh * 0.475).toFixed(1)}" x2="${Math.round(b.vw * 0.90)}" y2="${(b.vh * 0.475).toFixed(1)}" stroke="${divider}" stroke-width="2"/>
-      <text x="${Math.round(b.vw * 0.10)}" y="${(b.vh * 0.545).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• OFFSET 4-COLOUR PRINT', b.unit * 0.044, b.vw * 0.80)}" fill="${muted}">• OFFSET 4-COLOUR PRINT</text>
-      <text x="${Math.round(b.vw * 0.10)}" y="${(b.vh * 0.605).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• PRECISION CREASE FOLD', b.unit * 0.044, b.vw * 0.80)}" fill="${muted}">• PRECISION CREASE FOLD</text>
-      <text x="${Math.round(b.vw * 0.10)}" y="${(b.vh * 0.665).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• EXCEL PRINT & PACKS', b.unit * 0.044, b.vw * 0.80)}" fill="${muted}">• EXCEL PRINT &amp; PACKS</text>
-      ${renderSvgBarcode(b.vw * 0.12, b.vh * 0.70, b.vw * 0.76, b.vh * 0.15, 'WWW.EXCELPRINTPACKS.COM')}
+      <text x="${b.vw / 2}" y="${(b.vh * 0.06).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize('CONTACT & SPECS', b.unit * 0.064, b.vw * 0.80, 0.74)}" font-weight="900" fill="#FFFFFF">CONTACT &amp; SPECS</text>
+      ${renderMotifArt(seed.motif, accent, ink, b.vw / 2, b.vh * 0.205, Math.min(b.vw / 480, b.vh / 580) * 0.56)}
+      ${backBrand.svg}
+      ${backSub.svg}
+      <line x1="${Math.round(b.vw * 0.11)}" y1="${(b.vh * 0.488).toFixed(1)}" x2="${Math.round(b.vw * 0.89)}" y2="${(b.vh * 0.488).toFixed(1)}" stroke="${divider}" stroke-width="2"/>
+      <text x="${Math.round(b.vw * 0.11)}" y="${(b.vh * 0.55).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• OFFSET 4-COLOUR PRINT', b.unit * 0.042, b.vw * 0.78, 0.68)}" fill="${muted}">• OFFSET 4-COLOUR PRINT</text>
+      <text x="${Math.round(b.vw * 0.11)}" y="${(b.vh * 0.608).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• PRECISION CREASE FOLD', b.unit * 0.042, b.vw * 0.78, 0.68)}" fill="${muted}">• PRECISION CREASE FOLD</text>
+      <text x="${Math.round(b.vw * 0.11)}" y="${(b.vh * 0.666).toFixed(1)}" font-family="monospace" font-size="${fitFontSize('• EXCEL PRINT & PACKS', b.unit * 0.042, b.vw * 0.78, 0.68)}" fill="${muted}">• EXCEL PRINT &amp; PACKS</text>
+      ${renderSvgBarcode(b.vw * 0.12, b.vh * 0.705, b.vw * 0.76, b.vh * 0.145, 'WWW.EXCELPRINTPACKS.COM')}
       <rect x="0" y="${Math.round(b.vh * 0.89)}" width="${b.vw}" height="${Math.round(b.vh * 0.11)}" fill="${ink}"/>
-      <text x="${b.vw / 2}" y="${(b.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, b.unit * 0.048, b.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
+      <text x="${b.vw / 2}" y="${(b.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, b.unit * 0.046, b.vw * 0.80, 0.68)}" font-weight="bold" fill="${bg}">${badge}</text>
     </svg>`);
 
     const makeWingPanel = (
@@ -1789,20 +1934,37 @@ function buildSixSampleFaces(
       kicker: string,
       headline: string,
       lines: string[],
-    ) =>
-      encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${panel.vw} ${panel.vh}">
+    ) => {
+      const wingHead = renderFittedSvgText({
+        text: headline,
+        x: Math.round(panel.vw * 0.11),
+        y: panel.vh * 0.20,
+        maxWidth: panel.vw * 0.78,
+        maxFontSize: panel.unit * 0.090,
+        anchor: 'start',
+        fontFamily: 'Arial, sans-serif',
+        fontWeight: 900,
+        fill: ink,
+        widthRatio: 0.76,
+        maxLines: 2,
+      });
+      const ruleY = wingHead.linesCount === 2 ? panel.vh * 0.285 : panel.vh * 0.255;
+      const lineBaseY = wingHead.linesCount === 2 ? panel.vh * 0.37 : panel.vh * 0.35;
+      const lineStep = panel.vh * 0.068;
+      return encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${panel.vw} ${panel.vh}">
         <rect width="${panel.vw}" height="${panel.vh}" fill="${bg}"/>
         <rect x="0" y="0" width="${panel.vw}" height="${Math.round(panel.vh * 0.09)}" fill="${accent}"/>
-        <text x="${panel.vw / 2}" y="${(panel.vh * 0.06).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(kicker, panel.unit * 0.056, panel.vw * 0.84)}" font-weight="bold" fill="#FFFFFF">${esc(kicker)}</text>
-        <text x="${Math.round(panel.vw * 0.10)}" y="${(panel.vh * 0.21).toFixed(1)}" font-family="Arial, sans-serif" font-size="${fitFontSize(headline, panel.unit * 0.09, panel.vw * 0.80)}" font-weight="900" fill="${ink}">${esc(headline)}</text>
-        <line x1="${Math.round(panel.vw * 0.10)}" y1="${(panel.vh * 0.26).toFixed(1)}" x2="${Math.round(panel.vw * 0.90)}" y2="${(panel.vh * 0.26).toFixed(1)}" stroke="${accent}" stroke-width="3"/>
-        <text x="${Math.round(panel.vw * 0.10)}" y="${(panel.vh * 0.36).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(lines[0], panel.unit * 0.048, panel.vw * 0.80)}" fill="${muted}">${esc(lines[0])}</text>
-        <text x="${Math.round(panel.vw * 0.10)}" y="${(panel.vh * 0.43).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(lines[1], panel.unit * 0.048, panel.vw * 0.80)}" fill="${muted}">${esc(lines[1])}</text>
-        <text x="${Math.round(panel.vw * 0.10)}" y="${(panel.vh * 0.50).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(lines[2], panel.unit * 0.048, panel.vw * 0.80)}" fill="${muted}">${esc(lines[2])}</text>
-        ${renderMotifArt(seed.motif, accent, ink, panel.vw / 2, panel.vh * 0.69, Math.min(panel.vw / 500, panel.vh / 580) * 0.72)}
+        <text x="${panel.vw / 2}" y="${(panel.vh * 0.06).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(kicker, panel.unit * 0.056, panel.vw * 0.80, 0.68)}" font-weight="bold" fill="#FFFFFF">${esc(kicker)}</text>
+        ${wingHead.svg}
+        <line x1="${Math.round(panel.vw * 0.11)}" y1="${ruleY.toFixed(1)}" x2="${Math.round(panel.vw * 0.89)}" y2="${ruleY.toFixed(1)}" stroke="${accent}" stroke-width="3"/>
+        <text x="${Math.round(panel.vw * 0.11)}" y="${lineBaseY.toFixed(1)}" font-family="monospace" font-size="${fitFontSize(lines[0], panel.unit * 0.044, panel.vw * 0.78, 0.68)}" fill="${muted}">${esc(lines[0])}</text>
+        <text x="${Math.round(panel.vw * 0.11)}" y="${(lineBaseY + lineStep).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(lines[1], panel.unit * 0.044, panel.vw * 0.78, 0.68)}" fill="${muted}">${esc(lines[1])}</text>
+        <text x="${Math.round(panel.vw * 0.11)}" y="${(lineBaseY + lineStep * 2).toFixed(1)}" font-family="monospace" font-size="${fitFontSize(lines[2], panel.unit * 0.044, panel.vw * 0.78, 0.68)}" fill="${muted}">${esc(lines[2])}</text>
+        ${renderMotifArt(seed.motif, accent, ink, panel.vw / 2, panel.vh * 0.70, Math.min(panel.vw / 500, panel.vh / 580) * 0.70)}
         <rect x="0" y="${Math.round(panel.vh * 0.89)}" width="${panel.vw}" height="${Math.round(panel.vh * 0.11)}" fill="${ink}"/>
-        <text x="${panel.vw / 2}" y="${(panel.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, panel.unit * 0.046, panel.vw * 0.84)}" font-weight="bold" fill="${bg}">${badge}</text>
+        <text x="${panel.vw / 2}" y="${(panel.vh * 0.96).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, panel.unit * 0.044, panel.vw * 0.80, 0.68)}" font-weight="bold" fill="${bg}">${badge}</text>
       </svg>`);
+    };
 
     const thinFoldRim = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t.vw} ${t.vh}">
       <rect width="${t.vw}" height="${t.vh}" fill="${accent}"/>
@@ -1811,17 +1973,124 @@ function buildSixSampleFaces(
     return {
       front,
       back,
-      left: makeWingPanel(l, '01 · HIGHLIGHTS', brand, [`• ${sub}`, '• CRISP COLOR GAMUT', '• SHARP SCORE FOLD']),
-      right: makeWingPanel(r, '02 · DETAILS', sub, ['• HIGH-GLOSS COATED', '• READY TO DISTRIBUTE', `• ${badge}`]),
+      left: makeWingPanel(l, '01 · HIGHLIGHTS', seed.brand, [`• ${seed.subtitle}`, '• CRISP COLOR GAMUT', '• SHARP SCORE FOLD']),
+      right: makeWingPanel(r, '02 · DETAILS', seed.subtitle, ['• HIGH-GLOSS COATED', '• READY TO DISTRIBUTE', `• ${seed.badge}`]),
       top: thinFoldRim,
       bottom: thinFoldRim,
+    };
+  }
+
+  // ── 6C-B. CURVED TRIANGULAR BUNTING GARLAND (Artwork fitted cleanly inside triangle pennant) ─
+  if (archetype === 'bunting-banner') {
+    const triHorizontal = artworkOrientation === 'horizontal';
+    const triBrand = renderFittedSvgText({
+      text: seed.brand,
+      x: triHorizontal ? f.vw * 0.42 : f.vw / 2,
+      y: triHorizontal ? f.vh * 0.28 : f.vh * 0.43,
+      maxWidth: triHorizontal ? f.vw * 0.31 : f.vw * 0.45,
+      maxFontSize: f.unit * (triHorizontal ? 0.070 : 0.090),
+      minFontSize: 12,
+      anchor: triHorizontal ? 'start' : 'middle',
+      fontFamily: 'Arial, sans-serif',
+      fontWeight: 900,
+      fill: ink,
+      widthRatio: 0.74,
+      maxLines: 2,
+    });
+    const triSub = renderFittedSvgText({
+      text: seed.subtitle,
+      x: f.vw / 2,
+      y: triHorizontal ? f.vh * 0.49 : f.vh * 0.56,
+      maxWidth: triHorizontal ? f.vw * 0.36 : f.vw * 0.32,
+      maxFontSize: f.unit * 0.042,
+      minFontSize: 10,
+      anchor: 'middle',
+      fontFamily: 'monospace',
+      fontWeight: 'bold',
+      fill: accent,
+      widthRatio: 0.68,
+      maxLines: 2,
+    });
+
+    const frontTriBody = triHorizontal
+      ? `${renderMotifArt(seed.motif, accent, ink, f.vw * 0.32, f.vh * 0.29, Math.min(f.vw / 640, f.vh / 640) * 0.48)}
+         ${triBrand.svg}
+         ${triSub.svg}`
+      : `${renderMotifArt(seed.motif, accent, ink, f.vw / 2, f.vh * 0.22, Math.min(f.vw / 560, f.vh / 580) * 0.72)}
+         ${triBrand.svg}
+         ${triSub.svg}`;
+
+    const front = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.vw} ${f.vh}">
+      <rect width="${f.vw}" height="${f.vh}" fill="${bg}"/>
+      <rect x="0" y="0" width="${f.vw}" height="${Math.round(f.vh * 0.085)}" fill="${accent}"/>
+      <line x1="0" y1="${(f.vh * 0.068).toFixed(1)}" x2="${f.vw}" y2="${(f.vh * 0.068).toFixed(1)}" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="2" stroke-dasharray="7 5"/>
+      <polygon points="${(f.vw * 0.065).toFixed(1)},${(f.vh * 0.098).toFixed(1)} ${(f.vw * 0.935).toFixed(1)},${(f.vh * 0.098).toFixed(1)} ${(f.vw * 0.5).toFixed(1)},${(f.vh * 0.905).toFixed(1)}" fill="none" stroke="${accent}" stroke-opacity="0.38" stroke-width="2.5"/>
+      ${frontTriBody}
+      <polygon points="${(f.vw * 0.5).toFixed(1)},${(f.vh * 0.695).toFixed(1)} ${(f.vw * 0.525).toFixed(1)},${(f.vh * 0.725).toFixed(1)} ${(f.vw * 0.5).toFixed(1)},${(f.vh * 0.755).toFixed(1)} ${(f.vw * 0.475).toFixed(1)},${(f.vh * 0.725).toFixed(1)}" fill="${accent}" fill-opacity="0.85"/>
+      <polyline points="0,0 ${(f.vw / 2).toFixed(1)},${f.vh} ${f.vw},0" fill="none" stroke="${ink}" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="6 5"/>
+    </svg>`);
+
+    const backBrand = renderFittedSvgText({
+      text: seed.brand,
+      x: b.vw / 2,
+      y: b.vh * 0.42,
+      maxWidth: b.vw * 0.44,
+      maxFontSize: b.unit * 0.086,
+      minFontSize: 12,
+      anchor: 'middle',
+      fontFamily: 'Arial, sans-serif',
+      fontWeight: 900,
+      fill: ink,
+      widthRatio: 0.74,
+      maxLines: 2,
+    });
+    const backSub = renderFittedSvgText({
+      text: seed.subtitle,
+      x: b.vw / 2,
+      y: b.vh * 0.55,
+      maxWidth: b.vw * 0.31,
+      maxFontSize: b.unit * 0.041,
+      minFontSize: 10,
+      anchor: 'middle',
+      fontFamily: 'monospace',
+      fontWeight: 'bold',
+      fill: muted,
+      widthRatio: 0.68,
+      maxLines: 2,
+    });
+    const back = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.vw} ${b.vh}">
+      <rect width="${b.vw}" height="${b.vh}" fill="${bg}"/>
+      <rect x="0" y="0" width="${b.vw}" height="${Math.round(b.vh * 0.085)}" fill="${accent}"/>
+      <text x="${b.vw / 2}" y="${(b.vh * 0.056).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('DOUBLE-SIDED BUNTING', b.vh * 0.040, b.vw * 0.78, 0.68)}" font-weight="bold" fill="#FFFFFF">DOUBLE-SIDED BUNTING</text>
+      <polygon points="${(b.vw * 0.065).toFixed(1)},${(b.vh * 0.098).toFixed(1)} ${(b.vw * 0.935).toFixed(1)},${(b.vh * 0.098).toFixed(1)} ${(b.vw * 0.5).toFixed(1)},${(b.vh * 0.905).toFixed(1)}" fill="none" stroke="${accent}" stroke-opacity="0.34" stroke-width="2.5"/>
+      ${renderMotifArt(seed.motif, accent, ink, b.vw / 2, b.vh * 0.22, Math.min(b.vw / 560, b.vh / 580) * 0.68)}
+      ${backBrand.svg}
+      ${backSub.svg}
+      <text x="${b.vw / 2}" y="${(b.vh * 0.665).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize('EXCEL PRINT', b.unit * 0.036, b.vw * 0.23, 0.68)}" font-weight="bold" fill="${accent}">EXCEL PRINT</text>
+      <polyline points="0,0 ${(b.vw / 2).toFixed(1)},${b.vh} ${b.vw},0" fill="none" stroke="${ink}" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="6 5"/>
+    </svg>`);
+
+    const thinTriEdge = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l.vw} ${l.vh}">
+      <rect width="${l.vw}" height="${l.vh}" fill="${bg}"/>
+      <rect x="0" y="0" width="${l.vw}" height="${Math.round(l.vh * 0.085)}" fill="${accent}"/>
+    </svg>`);
+    const topStitchBand = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t.vw} ${t.vh}">
+      <rect width="${t.vw}" height="${t.vh}" fill="${accent}"/>
+    </svg>`);
+
+    return {
+      front,
+      back,
+      left: thinTriEdge,
+      right: thinTriEdge,
+      top: topStitchBand,
+      bottom: topStitchBand,
     };
   }
 
   // ── 6D. RETAIL DISPLAYS, HANG TAG & STANDEES ────────────────────────────
   if (
     archetype === 'hang-tag' ||
-    archetype === 'bunting-banner' ||
     archetype === 'tent-card' ||
     archetype === 'rollup-standee'
   ) {
@@ -1904,7 +2173,7 @@ function buildSixSampleFaces(
       };
     }
 
-    // Cardstock thin vertical rims (hang-tag, tent-card, bunting-banner) -> crisp trim, never squished text
+    // Cardstock thin vertical rims (hang-tag, tent-card) -> crisp trim, never squished text
     const thinVTrim = encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${l.vw} ${l.vh}">
       <rect width="${l.vw}" height="${l.vh}" fill="${bg}"/>
       <rect x="0" y="0" width="${l.vw}" height="${Math.round(l.vh * 0.09)}" fill="${accent}"/>
@@ -1915,24 +2184,16 @@ function buildSixSampleFaces(
     </svg>`);
 
     const bottomDisplay =
-      archetype === 'bunting-banner'
-        ? encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
-            <rect width="600" height="600" fill="#181B22"/>
-            <circle cx="300" cy="300" r="245" fill="none" stroke="${accent}" stroke-width="14"/>
-            ${renderMotifArt(seed.motif, accent, '#FAF8F4', 300, 305, 0.56)}
-            <text x="300" y="176" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, 40, 300)}" font-weight="900" fill="#FAF8F4">${brand}</text>
-            <text x="300" y="446" text-anchor="middle" font-family="monospace" font-size="22" font-weight="bold" fill="${accent}">STAND BASE</text>
+      archetype === 'tent-card'
+        ? encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bot.vw} ${bot.vh}">
+            <rect width="${bot.vw}" height="${bot.vh}" fill="${bg}"/>
+            <rect x="0" y="0" width="${bot.vw}" height="${Math.round(bot.vh * 0.16)}" fill="${accent}"/>
+            ${renderMotifArt(seed.motif, accent, ink, bot.vw * 0.13, bot.vh * 0.50, Math.min(bot.vw / 1000, bot.vh / 240))}
+            <text x="${(bot.vw * 0.56).toFixed(1)}" y="${(bot.vh * 0.56).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, bot.unit * 0.20, bot.vw * 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
+            <rect x="0" y="${Math.round(bot.vh * 0.82)}" width="${bot.vw}" height="${Math.round(bot.vh * 0.18)}" fill="${ink}"/>
+            <text x="${bot.vw / 2}" y="${(bot.vh * 0.94).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, bot.vh * 0.10, bot.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
           </svg>`)
-        : archetype === 'tent-card'
-          ? encodeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bot.vw} ${bot.vh}">
-              <rect width="${bot.vw}" height="${bot.vh}" fill="${bg}"/>
-              <rect x="0" y="0" width="${bot.vw}" height="${Math.round(bot.vh * 0.16)}" fill="${accent}"/>
-              ${renderMotifArt(seed.motif, accent, ink, bot.vw * 0.13, bot.vh * 0.50, Math.min(bot.vw / 1000, bot.vh / 240))}
-              <text x="${(bot.vw * 0.56).toFixed(1)}" y="${(bot.vh * 0.56).toFixed(1)}" text-anchor="middle" font-family="Arial, sans-serif" font-size="${fitFontSize(brand, bot.unit * 0.20, bot.vw * 0.72)}" font-weight="900" fill="${ink}">${brand}</text>
-              <rect x="0" y="${Math.round(bot.vh * 0.82)}" width="${bot.vw}" height="${Math.round(bot.vh * 0.18)}" fill="${ink}"/>
-              <text x="${bot.vw / 2}" y="${(bot.vh * 0.94).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="${fitFontSize(badge, bot.vh * 0.10, bot.vw * 0.86)}" font-weight="bold" fill="${bg}">${badge}</text>
-            </svg>`)
-          : thinHTrim;
+        : thinHTrim;
 
     return {
       front,
@@ -2885,7 +3146,7 @@ const SAMPLE_SEEDS_BY_PRODUCT: Record<string, SampleSeed[]> = {
       title: 'Pharmacy Health Week',
       brand: 'WELLNESS WEEK',
       subtitle: 'FREE VITAMIN CONSULT',
-      badge: 'RECTANGULAR PENNANT',
+      badge: '300 GSM GLOSS PENNANT',
       boxColor: '#FFFFFF',
       accentColor: '#00A8E8',
       inkColor: '#111318',

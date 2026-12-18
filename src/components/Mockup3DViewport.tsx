@@ -363,6 +363,7 @@ function drawFaceCanvas(
   productName: string,
   sizeLabel: string,
   faceAspect = 1,
+  isTrianglePennant = false,
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -455,10 +456,19 @@ function drawFaceCanvas(
     ctx.strokeStyle = ink;
     ctx.lineWidth = Math.max(2, w * 0.005);
     const pad = w * 0.04;
-    ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+    if (isTrianglePennant && (faceId === 'front' || faceId === 'back')) {
+      ctx.beginPath();
+      ctx.moveTo(pad, pad);
+      ctx.lineTo(w - pad, pad);
+      ctx.lineTo(w / 2, h - pad);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+    }
 
     ctx.save();
-    ctx.translate(w / 2, h / 2);
+    ctx.translate(w / 2, isTrianglePennant ? h * 0.28 : h / 2);
     // Keep crisp un-stretched badge typography regardless of panel aspect
     const textScaleX = clampedAspect < 1 ? 1 : 1 / Math.sqrt(clampedAspect);
     const textScaleY = clampedAspect < 1 ? Math.sqrt(clampedAspect) : 1;
@@ -467,20 +477,20 @@ function drawFaceCanvas(
     if (faceId === 'front') {
       ctx.fillStyle = strongInk;
       ctx.textAlign = 'center';
-      ctx.font = `700 ${Math.round(w * 0.058)}px Inter, Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), 0, -h * 0.05);
+      ctx.font = `700 ${Math.round(w * (isTrianglePennant ? 0.042 : 0.058))}px Inter, Arial, sans-serif`;
+      ctx.fillText(productName.toUpperCase(), 0, -h * 0.05, isTrianglePennant ? w * 0.48 : undefined);
 
       ctx.fillStyle = '#D8006C';
-      ctx.font = `600 ${Math.round(w * 0.032)}px monospace`;
-      ctx.fillText(sizeLabel.toUpperCase(), 0, h * 0.04);
+      ctx.font = `600 ${Math.round(w * (isTrianglePennant ? 0.024 : 0.032))}px monospace`;
+      ctx.fillText(sizeLabel.toUpperCase(), 0, h * 0.04, isTrianglePennant ? w * 0.44 : undefined);
 
       ctx.fillStyle = ink;
-      ctx.font = `600 ${Math.round(w * 0.026)}px monospace`;
-      ctx.fillText('ADD PHOTO TO PREVIEW', 0, h * 0.14);
+      ctx.font = `600 ${Math.round(w * (isTrianglePennant ? 0.021 : 0.026))}px monospace`;
+      ctx.fillText('ADD PHOTO TO PREVIEW', 0, h * 0.13, isTrianglePennant ? w * 0.38 : undefined);
     } else {
       ctx.fillStyle = ink;
       ctx.textAlign = 'center';
-      ctx.font = `600 ${Math.round(w * 0.03)}px monospace`;
+      ctx.font = `600 ${Math.round(w * (isTrianglePennant ? 0.024 : 0.03))}px monospace`;
       ctx.fillText(faceId.toUpperCase(), 0, h * 0.01);
     }
     ctx.restore();
@@ -1300,11 +1310,17 @@ function buildPackagingModel(
       rightFlapPivot.rotation.z = -t * 1.9;
     };
   } else if (archetype === 'carry-bag') {
-    const bagWall = Math.min(W, D) * 0.016;
-    const cuffH = H * 0.105;
-    const botW = W * 0.88;
-    const botD = D * 0.88;
+    const bagWall = Math.min(W, D) * 0.014;
+    const cuffH = H * 0.085;
+    const botW = W;
+    const botD = D;
     const baseThick = bagWall * 1.45;
+    const closedTopWScale = 0.51;
+    const openTopWScale = 0.55;
+    const closedTopDScale = 0.50;
+    const openTopDScale = 0.62;
+    const closedCreaseInset = Math.min(W * 0.045, D * 0.16);
+    const openCreaseInset = Math.min(W * 0.015, D * 0.05);
 
     // Exterior bottom board facing -Y (offset cleanly below botBoardCore at y=0.001 to eliminate Z-fighting) + interior insert
     const botOuter = createQuadFromCorners(
@@ -1328,27 +1344,36 @@ function buildPackagingModel(
     );
     root.add(botOuter, botBoardCore, botInnerCard);
 
-    // Flared outer Front, Back & welded continuous-UV V-gusset Left/Right walls
+    const outerWallSlopeScale = 1 - cuffH / H;
+    const initTopHalfW = W * closedTopWScale;
+    const initTopHalfD = D * closedTopDScale;
+    const initCreaseX = initTopHalfW - closedCreaseInset;
+    const initCuffHalfW = THREE.MathUtils.lerp(botW / 2, initTopHalfW, outerWallSlopeScale);
+    const initCuffHalfD = THREE.MathUtils.lerp(botD / 2, initTopHalfD, outerWallSlopeScale);
+    const initCuffCreaseX = THREE.MathUtils.lerp(botW / 2, initCreaseX, outerWallSlopeScale);
+
+    // Standing rectangular Front & Back faces (gently tapered inward at top so the bag stays neatly closed like a normal retail carrier)
     const fOuter = createQuadFromCorners(
       [-botW / 2, 0, botD / 2],
       [botW / 2, 0, botD / 2],
-      [-W * 0.54, H, D * 0.54],
-      [W * 0.54, H, D * 0.54],
+      [-initTopHalfW, H, initTopHalfD],
+      [initTopHalfW, H, initTopHalfD],
       faceMaterials.front,
     );
     const bOuter = createQuadFromCorners(
       [botW / 2, 0, -botD / 2],
       [-botW / 2, 0, -botD / 2],
-      [W * 0.54, H, -D * 0.54],
-      [-W * 0.54, H, -D * 0.54],
+      [initTopHalfW, H, -initTopHalfD],
+      [-initTopHalfW, H, -initTopHalfD],
       faceMaterials.back,
     );
 
+    // Welded continuous-UV V-gusset Left/Right walls tapering neatly from bottom depth D to closed top seam
     const lBackOuter = createQuadFromCorners(
       [-botW / 2, 0, -botD / 2],
       [-botW / 2, 0, 0],
-      [-W * 0.54, H, -D * 0.54],
-      [-W * 0.43, H, 0],
+      [-initTopHalfW, H, -initTopHalfD],
+      [-initCreaseX, H, 0],
       faceMaterials.left,
       0,
       0.5,
@@ -1357,8 +1382,8 @@ function buildPackagingModel(
     const lFrontOuter = createQuadFromCorners(
       [-botW / 2, 0, 0],
       [-botW / 2, 0, botD / 2],
-      [-W * 0.43, H, 0],
-      [-W * 0.54, H, D * 0.54],
+      [-initCreaseX, H, 0],
+      [-initTopHalfW, H, initTopHalfD],
       faceMaterials.left,
       0.5,
       1,
@@ -1368,8 +1393,8 @@ function buildPackagingModel(
     const rFrontOuter = createQuadFromCorners(
       [botW / 2, 0, botD / 2],
       [botW / 2, 0, 0],
-      [W * 0.54, H, D * 0.54],
-      [W * 0.43, H, 0],
+      [initTopHalfW, H, initTopHalfD],
+      [initCreaseX, H, 0],
       faceMaterials.right,
       0,
       0.5,
@@ -1378,24 +1403,16 @@ function buildPackagingModel(
     const rBackOuter = createQuadFromCorners(
       [botW / 2, 0, 0],
       [botW / 2, 0, -botD / 2],
-      [W * 0.43, H, 0],
-      [W * 0.54, H, -D * 0.54],
+      [initCreaseX, H, 0],
+      [initTopHalfW, H, -initTopHalfD],
       faceMaterials.right,
       0.5,
       1,
       true,
     );
 
-    const outerWallSlopeScale = 1 - cuffH / H;
-    const initTopHalfW = W * 0.54;
-    const initTopHalfD = D * 0.54;
-    const initCreaseX = W * 0.43;
-    const initCuffHalfW = THREE.MathUtils.lerp(botW / 2, initTopHalfW, outerWallSlopeScale);
-    const initCuffHalfD = THREE.MathUtils.lerp(botD / 2, initTopHalfD, outerWallSlopeScale);
-    const initCuffCreaseX = THREE.MathUtils.lerp(botW / 2, initCreaseX, outerWallSlopeScale);
-
-    const inX = bagWall * 2.1;
-    const inZ = bagWall * 0.65;
+    const inX = Math.min(bagWall * 1.4, closedCreaseInset * 0.35);
+    const inZ = Math.min(bagWall * 0.48, initTopHalfD * 0.24);
 
     // Interior walls (cream/kraft paper liner) strictly inset inside outer wall slope
     const fInner = createQuadFromCorners(
@@ -1574,52 +1591,77 @@ function buildPackagingModel(
       innerM.userData.noCastShadow = true;
     }
 
-    // 4 Eyelets + 2 braided cotton rope handles anchored to the upper flared mouth
+    // Brass eyelet grommets + upright arched braided cord handles + interior cuff knots
+    const cordColor = isHexDark(baseColor) ? '#E8E2D5' : '#262930';
     const handleMat = new THREE.MeshStandardMaterial({
-      color: isHexDark(baseColor) ? '#E8E2D5' : '#232730',
+      color: cordColor,
       roughness: 0.78,
+      metalness: 0.05,
     });
-    const eyeletGeo = new THREE.TorusGeometry(0.017, 0.0045, 10, 20);
-    const eyeletX = W * 0.24;
-    const eyeletY = H - cuffH * 0.48;
-    const handleRig: {
-      sideSign: number;
-      eL: THREE.Mesh;
-      eR: THREE.Mesh;
-      ropeMesh: THREE.Mesh;
-    }[] = [];
+    const eyeletMat = new THREE.MeshStandardMaterial({
+      color: '#C79C52',
+      roughness: 0.34,
+      metalness: 0.76,
+    });
+
+    const handleSpanX = W * 0.21;
+    const holeY = H - cuffH * 0.52;
+    const holeYFrac = holeY / H;
+    const cordRadius = Math.max(0.011, Math.min(0.022, W * 0.016));
+    const holeWallZ = (topHalfDVal: number) =>
+      THREE.MathUtils.lerp(botD / 2, topHalfDVal, holeYFrac);
+
+    const buildCordHandleGeom = (sideSign: number, topHalfDVal: number) => {
+      const zHole = holeWallZ(topHalfDVal);
+      const peakY = H + Math.min(W * 0.36, H * 0.29);
+      const midY = H + Math.min(W * 0.24, H * 0.19);
+      const leanZ = sideSign * Math.min(0.022, D * 0.06);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-handleSpanX, holeY, sideSign * (zHole - cordRadius * 0.6)),
+        new THREE.Vector3(-handleSpanX, H + 0.02, sideSign * (topHalfDVal + 0.004)),
+        new THREE.Vector3(-handleSpanX * 0.76, midY, sideSign * (topHalfDVal + 0.010) + leanZ),
+        new THREE.Vector3(0, peakY, sideSign * (topHalfDVal + 0.012) + leanZ * 1.2),
+        new THREE.Vector3(handleSpanX * 0.76, midY, sideSign * (topHalfDVal + 0.010) + leanZ),
+        new THREE.Vector3(handleSpanX, H + 0.02, sideSign * (topHalfDVal + 0.004)),
+        new THREE.Vector3(handleSpanX, holeY, sideSign * (zHole - cordRadius * 0.6)),
+      ]);
+      return new THREE.TubeGeometry(curve, 44, cordRadius, 10, false);
+    };
+
+    const eyeletRingGeo = new THREE.TorusGeometry(cordRadius * 1.38, cordRadius * 0.42, 10, 22);
+    const knotGeo = new THREE.SphereGeometry(cordRadius * 1.45, 10, 10);
+
+    const cordMeshes: { sideSign: number; mesh: THREE.Mesh }[] = [];
+    const eyeletPairs: { sideSign: number; xSign: number; ring: THREE.Mesh; knot: THREE.Mesh }[] = [];
 
     for (const sideSign of [-1, 1]) {
-      const topZ = sideSign * (D * 0.53);
-      const eL = new THREE.Mesh(eyeletGeo, brassMat);
-      eL.position.set(-eyeletX, eyeletY, topZ);
-      const eR = new THREE.Mesh(eyeletGeo, brassMat);
-      eR.position.set(eyeletX, eyeletY, topZ);
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-eyeletX, eyeletY, topZ),
-        new THREE.Vector3(-eyeletX * 0.85, H + H * 0.17, topZ * 0.94),
-        new THREE.Vector3(0, H + H * 0.25, topZ * 0.88),
-        new THREE.Vector3(eyeletX * 0.85, H + H * 0.17, topZ * 0.94),
-        new THREE.Vector3(eyeletX, eyeletY, topZ),
-      ]);
-      const ropeMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 24, 0.012, 10, false),
+      const cord = new THREE.Mesh(
+        buildCordHandleGeom(sideSign, initTopHalfD),
         handleMat,
       );
-      root.add(eL, eR, ropeMesh);
-      handleRig.push({ sideSign, eL, eR, ropeMesh });
+      root.add(cord);
+      cordMeshes.push({ sideSign, mesh: cord });
+
+      const zHole = holeWallZ(initTopHalfD);
+      for (const xSign of [-1, 1]) {
+        const ring = new THREE.Mesh(eyeletRingGeo, eyeletMat);
+        ring.position.set(xSign * handleSpanX, holeY, sideSign * (zHole + 0.002));
+        const knot = new THREE.Mesh(knotGeo, handleMat);
+        knot.position.set(xSign * handleSpanX, holeY, sideSign * (zHole - cordRadius * 1.65));
+        root.add(ring, knot);
+        eyeletPairs.push({ sideSign, xSign, ring, knot });
+      }
     }
 
     applyOpenAmount = (open) => {
       const t = THREE.MathUtils.clamp(open, 0, 1);
-      const topScale = 1.08 + t * 0.07;
-      const topHalfW = (W * topScale) / 2;
-      const topHalfD = (D * topScale) / 2;
-      const creaseX = topHalfW - W * (0.11 - t * 0.05);
+      const topHalfW = W * THREE.MathUtils.lerp(closedTopWScale, openTopWScale, t);
+      const topHalfD = D * THREE.MathUtils.lerp(closedTopDScale, openTopDScale, t);
+      const creaseX = topHalfW - THREE.MathUtils.lerp(closedCreaseInset, openCreaseInset, t);
       const cuffHalfW = THREE.MathUtils.lerp(botW / 2, topHalfW, outerWallSlopeScale);
       const cuffHalfD = THREE.MathUtils.lerp(botD / 2, topHalfD, outerWallSlopeScale);
       const cuffCreaseX = THREE.MathUtils.lerp(botW / 2, creaseX, outerWallSlopeScale);
-      const handleScaleZ = topScale / 1.08;
+      const curInZ = Math.min(bagWall * 0.48, topHalfD * 0.24);
 
       setQuadCorners(fOuter.geometry, [-botW / 2, 0, botD / 2], [botW / 2, 0, botD / 2], [-topHalfW, H, topHalfD], [topHalfW, H, topHalfD]);
       setQuadCorners(bOuter.geometry, [botW / 2, 0, -botD / 2], [-botW / 2, 0, -botD / 2], [topHalfW, H, -topHalfD], [-topHalfW, H, -topHalfD]);
@@ -1628,32 +1670,35 @@ function buildPackagingModel(
       setQuadCorners(rFrontOuter.geometry, [botW / 2, 0, botD / 2], [botW / 2, 0, 0], [topHalfW, H, topHalfD], [creaseX, H, 0]);
       setQuadCorners(rBackOuter.geometry, [botW / 2, 0, 0], [botW / 2, 0, -botD / 2], [creaseX, H, 0], [topHalfW, H, -topHalfD]);
 
-      setQuadCorners(fInner.geometry, [botW / 2 - inX, 0, botD / 2 - inZ], [-botW / 2 + inX, 0, botD / 2 - inZ], [cuffHalfW - inX, H - cuffH, cuffHalfD - inZ], [-cuffHalfW + inX, H - cuffH, cuffHalfD - inZ]);
-      setQuadCorners(bInner.geometry, [-botW / 2 + inX, 0, -botD / 2 + inZ], [botW / 2 - inX, 0, -botD / 2 + inZ], [-cuffHalfW + inX, H - cuffH, -cuffHalfD + inZ], [cuffHalfW - inX, H - cuffH, -cuffHalfD + inZ]);
-      setQuadCorners(lInnerBack.geometry, [-botW / 2 + inX, 0, 0], [-botW / 2 + inX, 0, -botD / 2 + inZ], [-cuffCreaseX + inX, H - cuffH, 0], [-cuffHalfW + inX, H - cuffH, -cuffHalfD + inZ]);
-      setQuadCorners(lInnerFront.geometry, [-botW / 2 + inX, 0, botD / 2 - inZ], [-botW / 2 + inX, 0, 0], [-cuffHalfW + inX, H - cuffH, cuffHalfD - inZ], [-cuffCreaseX + inX, H - cuffH, 0]);
-      setQuadCorners(rInnerFront.geometry, [botW / 2 - inX, 0, 0], [botW / 2 - inX, 0, botD / 2 - inZ], [cuffCreaseX - inX, H - cuffH, 0], [cuffHalfW - inX, H - cuffH, cuffHalfD - inZ]);
-      setQuadCorners(rInnerBack.geometry, [botW / 2 - inX, 0, -botD / 2 + inZ], [botW / 2 - inX, 0, 0], [cuffHalfW - inX, H - cuffH, -cuffHalfD + inZ], [cuffCreaseX - inX, H - cuffH, 0]);
+      setQuadCorners(fInner.geometry, [botW / 2 - inX, 0, botD / 2 - curInZ], [-botW / 2 + inX, 0, botD / 2 - curInZ], [cuffHalfW - inX, H - cuffH, cuffHalfD - curInZ], [-cuffHalfW + inX, H - cuffH, cuffHalfD - curInZ]);
+      setQuadCorners(bInner.geometry, [-botW / 2 + inX, 0, -botD / 2 + curInZ], [botW / 2 - inX, 0, -botD / 2 + curInZ], [-cuffHalfW + inX, H - cuffH, -cuffHalfD + curInZ], [cuffHalfW - inX, H - cuffH, -cuffHalfD + curInZ]);
+      setQuadCorners(lInnerBack.geometry, [-botW / 2 + inX, 0, 0], [-botW / 2 + inX, 0, -botD / 2 + curInZ], [-cuffCreaseX + inX, H - cuffH, 0], [-cuffHalfW + inX, H - cuffH, -cuffHalfD + curInZ]);
+      setQuadCorners(lInnerFront.geometry, [-botW / 2 + inX, 0, botD / 2 - curInZ], [-botW / 2 + inX, 0, 0], [-cuffHalfW + inX, H - cuffH, cuffHalfD - curInZ], [-cuffCreaseX + inX, H - cuffH, 0]);
+      setQuadCorners(rInnerFront.geometry, [botW / 2 - inX, 0, 0], [botW / 2 - inX, 0, botD / 2 - curInZ], [cuffCreaseX - inX, H - cuffH, 0], [cuffHalfW - inX, H - cuffH, cuffHalfD - curInZ]);
+      setQuadCorners(rInnerBack.geometry, [botW / 2 - inX, 0, -botD / 2 + curInZ], [botW / 2 - inX, 0, 0], [cuffHalfW - inX, H - cuffH, -cuffHalfD + curInZ], [cuffCreaseX - inX, H - cuffH, 0]);
 
-      setQuadCorners(cuffF.geometry, [cuffHalfW - inX, H - cuffH, cuffHalfD - inZ], [-cuffHalfW + inX, H - cuffH, cuffHalfD - inZ], [topHalfW - inX, H, topHalfD - inZ], [-topHalfW + inX, H, topHalfD - inZ]);
-      setQuadCorners(cuffB.geometry, [-cuffHalfW + inX, H - cuffH, -cuffHalfD + inZ], [cuffHalfW - inX, H - cuffH, -cuffHalfD + inZ], [-topHalfW + inX, H, -topHalfD + inZ], [topHalfW - inX, H, -topHalfD + inZ]);
-      setQuadCorners(cuffLB.geometry, [-cuffCreaseX + inX, H - cuffH, 0], [-cuffHalfW + inX, H - cuffH, -cuffHalfD + inZ], [-creaseX + inX, H, 0], [-topHalfW + inX, H, -topHalfD + inZ]);
-      setQuadCorners(cuffLF.geometry, [-cuffHalfW + inX, H - cuffH, cuffHalfD - inZ], [-cuffCreaseX + inX, H - cuffH, 0], [-topHalfW + inX, H, topHalfD - inZ], [-creaseX + inX, H, 0]);
-      setQuadCorners(cuffRF.geometry, [cuffCreaseX - inX, H - cuffH, 0], [cuffHalfW - inX, H - cuffH, cuffHalfD - inZ], [creaseX - inX, H, 0], [topHalfW - inX, H, topHalfD - inZ]);
-      setQuadCorners(cuffRB.geometry, [cuffHalfW - inX, H - cuffH, -cuffHalfD + inZ], [cuffCreaseX - inX, H - cuffH, 0], [topHalfW - inX, H, -topHalfD + inZ], [creaseX - inX, H, 0]);
+      setQuadCorners(cuffF.geometry, [cuffHalfW - inX, H - cuffH, cuffHalfD - curInZ], [-cuffHalfW + inX, H - cuffH, cuffHalfD - curInZ], [topHalfW - inX, H, topHalfD - curInZ], [-topHalfW + inX, H, topHalfD - curInZ]);
+      setQuadCorners(cuffB.geometry, [-cuffHalfW + inX, H - cuffH, -cuffHalfD + curInZ], [cuffHalfW - inX, H - cuffH, -cuffHalfD + curInZ], [-topHalfW + inX, H, -topHalfD + curInZ], [topHalfW - inX, H, -topHalfD + curInZ]);
+      setQuadCorners(cuffLB.geometry, [-cuffCreaseX + inX, H - cuffH, 0], [-cuffHalfW + inX, H - cuffH, -cuffHalfD + curInZ], [-creaseX + inX, H, 0], [-topHalfW + inX, H, -topHalfD + curInZ]);
+      setQuadCorners(cuffLF.geometry, [-cuffHalfW + inX, H - cuffH, cuffHalfD - curInZ], [-cuffCreaseX + inX, H - cuffH, 0], [-topHalfW + inX, H, topHalfD - curInZ], [-creaseX + inX, H, 0]);
+      setQuadCorners(cuffRF.geometry, [cuffCreaseX - inX, H - cuffH, 0], [cuffHalfW - inX, H - cuffH, cuffHalfD - curInZ], [creaseX - inX, H, 0], [topHalfW - inX, H, topHalfD - curInZ]);
+      setQuadCorners(cuffRB.geometry, [cuffHalfW - inX, H - cuffH, -cuffHalfD + curInZ], [cuffCreaseX - inX, H - cuffH, 0], [topHalfW - inX, H, -topHalfD + curInZ], [creaseX - inX, H, 0]);
 
-      setQuadCorners(lipF.geometry, [-topHalfW + inX, H, topHalfD - inZ], [topHalfW - inX, H, topHalfD - inZ], [-topHalfW, H, topHalfD], [topHalfW, H, topHalfD]);
-      setQuadCorners(lipB.geometry, [topHalfW - inX, H, -topHalfD + inZ], [-topHalfW + inX, H, -topHalfD + inZ], [topHalfW, H, -topHalfD], [-topHalfW, H, -topHalfD]);
-      setQuadCorners(lipLB.geometry, [-topHalfW + inX, H, -topHalfD + inZ], [-creaseX + inX, H, 0], [-topHalfW, H, -topHalfD], [-creaseX, H, 0]);
-      setQuadCorners(lipLF.geometry, [-creaseX + inX, H, 0], [-topHalfW + inX, H, topHalfD - inZ], [-creaseX, H, 0], [-topHalfW, H, topHalfD]);
-      setQuadCorners(lipRF.geometry, [topHalfW - inX, H, topHalfD - inZ], [creaseX - inX, H, 0], [topHalfW, H, topHalfD], [creaseX, H, 0]);
-      setQuadCorners(lipRB.geometry, [creaseX - inX, H, 0], [topHalfW - inX, H, -topHalfD + inZ], [creaseX, H, 0], [topHalfW, H, -topHalfD]);
+      setQuadCorners(lipF.geometry, [-topHalfW + inX, H, topHalfD - curInZ], [topHalfW - inX, H, topHalfD - curInZ], [-topHalfW, H, topHalfD], [topHalfW, H, topHalfD]);
+      setQuadCorners(lipB.geometry, [topHalfW - inX, H, -topHalfD + curInZ], [-topHalfW + inX, H, -topHalfD + curInZ], [topHalfW, H, -topHalfD], [-topHalfW, H, -topHalfD]);
+      setQuadCorners(lipLB.geometry, [-topHalfW + inX, H, -topHalfD + curInZ], [-creaseX + inX, H, 0], [-topHalfW, H, -topHalfD], [-creaseX, H, 0]);
+      setQuadCorners(lipLF.geometry, [-creaseX + inX, H, 0], [-topHalfW + inX, H, topHalfD - curInZ], [-creaseX, H, 0], [-topHalfW, H, topHalfD]);
+      setQuadCorners(lipRF.geometry, [topHalfW - inX, H, topHalfD - curInZ], [creaseX - inX, H, 0], [topHalfW, H, topHalfD], [creaseX, H, 0]);
+      setQuadCorners(lipRB.geometry, [creaseX - inX, H, 0], [topHalfW - inX, H, -topHalfD + curInZ], [creaseX, H, 0], [topHalfW, H, -topHalfD]);
 
-      for (const hItem of handleRig) {
-        const zEdge = hItem.sideSign * (D * 0.53 * handleScaleZ);
-        hItem.eL.position.z = zEdge;
-        hItem.eR.position.z = zEdge;
-        hItem.ropeMesh.scale.z = handleScaleZ;
+      const curZHole = holeWallZ(topHalfD);
+      for (const pair of eyeletPairs) {
+        pair.ring.position.set(pair.xSign * handleSpanX, holeY, pair.sideSign * (curZHole + 0.002));
+        pair.knot.position.set(pair.xSign * handleSpanX, holeY, pair.sideSign * (curZHole - cordRadius * 1.65));
+      }
+      for (const cItem of cordMeshes) {
+        cItem.mesh.geometry.dispose();
+        cItem.mesh.geometry = buildCordHandleGeom(cItem.sideSign, topHalfD);
       }
     };
   } else if (archetype === 'cannister') {
@@ -3416,77 +3461,121 @@ function buildPackagingModel(
       wobblerGroup.rotation.y = Math.sin(t * Math.PI * 2) * 0.22;
     };
   } else if (archetype === 'bunting-banner') {
-    // 2 vertical stand poles + arched satin ribbon + 4 triangular/rectangular pennant flags + base discs
-    const span = 1.7;
-    const poleH = 1.28;
-    for (const px of [-span / 2, span / 2]) {
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.016, 0.02, poleH, 14),
-        metallicMat,
+    // Curved sagging garland cord with 12 die-cut triangular pennants fanned perpendicularly along the arc (no poles)
+    const span = 2.38;
+    const halfSpan = span * 0.5;
+    const tailExt = 0.15;
+    const topY = 1.06;
+    const sagY = 0.54;
+    const garlandPoint = (x: number) => {
+      const xn = x / halfSpan;
+      return new THREE.Vector3(
+        x,
+        topY - sagY * (1 - xn * xn),
+        0.025 * Math.max(0, 1 - xn * xn),
       );
-      pole.position.set(px, poleH / 2, 0);
-      const foot = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.12, 0.03, 24),
-        darkEdgeMat,
-      );
-      foot.position.set(px, 0.015, 0);
-      const footTopDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.105, 24),
-        faceMaterials.bottom,
-      );
-      footTopDisc.rotation.x = -Math.PI / 2;
-      footTopDisc.position.set(px, 0.032, 0);
-      const footBotDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(0.105, 24),
-        faceMaterials.bottom,
-      );
-      footBotDisc.rotation.x = Math.PI / 2;
-      footBotDisc.position.set(px, -0.001, 0);
-      root.add(pole, foot, footTopDisc, footBotDisc);
-    }
+    };
 
-    const stringCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-span / 2, poleH - 0.05, 0),
-      new THREE.Vector3(-span * 0.22, poleH - 0.19, 0.02),
-      new THREE.Vector3(0, poleH - 0.23, 0.03),
-      new THREE.Vector3(span * 0.22, poleH - 0.19, 0.02),
-      new THREE.Vector3(span / 2, poleH - 0.05, 0),
-    ]);
+    const fullPts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 36; k++) {
+      const x = -(halfSpan + tailExt) + ((span + tailExt * 2) * k) / 36;
+      fullPts.push(garlandPoint(x));
+    }
+    const stringCurve = new THREE.CatmullRomCurve3(fullPts);
     const stringMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(stringCurve, 32, 0.011, 8, false),
+      new THREE.TubeGeometry(stringCurve, 72, 0.006, 8, false),
       darkEdgeMat,
     );
     root.add(stringMesh);
 
-    const flagW = 0.28;
-    const flagH = 0.42;
-    const flagThick = 0.016;
-    const ts = [0.18, 0.39, 0.61, 0.82];
-    ts.forEach((u, idx) => {
-      const pt = stringCurve.getPoint(u);
-      const flag = new THREE.Mesh(
-        new THREE.BoxGeometry(flagW, flagH, flagThick),
-        coreMat,
+    const innerPts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 36; k++) {
+      const x = -halfSpan + (span * k) / 36;
+      innerPts.push(garlandPoint(x));
+    }
+    const innerCurve = new THREE.CatmullRomCurve3(innerPts);
+
+    const flagCount = 12;
+    const flagRatio = THREE.MathUtils.clamp(H / Math.max(0.1, W), 1.24, 1.56);
+    const flagThick = 0.0085;
+    const ht = flagThick * 0.5;
+
+    for (let idx = 0; idx < flagCount; idx++) {
+      const u0 = idx / flagCount + 0.0018;
+      const u1 = (idx + 1) / flagCount - 0.0018;
+      const pL = innerCurve.getPointAt(u0);
+      const pR = innerCurve.getPointAt(u1);
+      const chord = new THREE.Vector3().subVectors(pR, pL);
+      const chordW = chord.length();
+      // Downward perpendicular normal in XY plane fans flags radially around the sagging garland curve
+      const downDir = new THREE.Vector3(chord.y, -chord.x, 0).normalize();
+      const midTop = new THREE.Vector3().addVectors(pL, pR).multiplyScalar(0.5);
+      const swayZ = (idx % 2 === 0 ? 1 : -1) * 0.0035;
+      const pTip = midTop
+        .clone()
+        .addScaledVector(downDir, chordW * flagRatio)
+        .add(new THREE.Vector3(0, 0, swayZ));
+
+      const eLeft = new THREE.Vector3().subVectors(pTip, pL);
+      const frontN = new THREE.Vector3().crossVectors(eLeft, chord).normalize();
+
+      const fL = pL.clone().addScaledVector(frontN, ht);
+      const fR = pR.clone().addScaledVector(frontN, ht);
+      const fT = pTip.clone().addScaledVector(frontN, ht);
+      const bL = pL.clone().addScaledVector(frontN, -ht);
+      const bR = pR.clone().addScaledVector(frontN, -ht);
+      const bT = pTip.clone().addScaledVector(frontN, -ht);
+
+      const frontGeo = new THREE.BufferGeometry();
+      frontGeo.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(
+          [fL.x, fL.y, fL.z, fT.x, fT.y, fT.z, fR.x, fR.y, fR.z],
+          3,
+        ),
       );
-      flag.position.set(pt.x, pt.y - flagH / 2, pt.z);
-      flag.rotation.z = (idx - 1.5) * -0.04;
-      const fQuad = createTexturedQuad(flagW, flagH, faceMaterials.front);
-      fQuad.position.set(0, 0, flagThick / 2 + 0.002);
-      const bQuad = createTexturedQuad(flagW, flagH, faceMaterials.back);
-      bQuad.rotation.y = Math.PI;
-      bQuad.position.set(0, 0, -flagThick / 2 - 0.002);
-      const lEdge = createTexturedQuad(flagThick, flagH, faceMaterials.left);
-      lEdge.rotation.y = -Math.PI / 2;
-      lEdge.position.set(-flagW / 2 - 0.002, 0, 0);
-      const rEdge = createTexturedQuad(flagThick, flagH, faceMaterials.right);
-      rEdge.rotation.y = Math.PI / 2;
-      rEdge.position.set(flagW / 2 + 0.002, 0, 0);
-      const tEdge = createTexturedQuad(flagW, flagThick, faceMaterials.top);
-      tEdge.rotation.x = -Math.PI / 2;
-      tEdge.position.set(0, flagH / 2 + 0.002, 0);
-      flag.add(fQuad, bQuad, lEdge, rEdge, tEdge);
-      root.add(flag);
-    });
+      frontGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0.5, 0, 1, 1], 2));
+      frontGeo.setIndex([0, 1, 2]);
+      frontGeo.computeVertexNormals();
+      const frontTri = new THREE.Mesh(frontGeo, faceMaterials.front);
+
+      const backGeo = new THREE.BufferGeometry();
+      backGeo.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(
+          [bR.x, bR.y, bR.z, bT.x, bT.y, bT.z, bL.x, bL.y, bL.z],
+          3,
+        ),
+      );
+      backGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0.5, 0, 1, 1], 2));
+      backGeo.setIndex([0, 1, 2]);
+      backGeo.computeVertexNormals();
+      const backTri = new THREE.Mesh(backGeo, faceMaterials.back);
+
+      const leftEdge = createQuadFromCorners(
+        [bT.x, bT.y, bT.z],
+        [fT.x, fT.y, fT.z],
+        [bL.x, bL.y, bL.z],
+        [fL.x, fL.y, fL.z],
+        faceMaterials.left,
+      );
+      const rightEdge = createQuadFromCorners(
+        [fT.x, fT.y, fT.z],
+        [bT.x, bT.y, bT.z],
+        [fR.x, fR.y, fR.z],
+        [bR.x, bR.y, bR.z],
+        faceMaterials.right,
+      );
+      const topEdge = createQuadFromCorners(
+        [fL.x, fL.y, fL.z],
+        [fR.x, fR.y, fR.z],
+        [bL.x, bL.y, bL.z],
+        [bR.x, bR.y, bR.z],
+        faceMaterials.top,
+      );
+
+      root.add(frontTri, backTri, leftEdge, rightEdge, topEdge);
+    }
   } else if (archetype === 'promo-pen') {
     const barrelR = 0.068;
     const penCenterY = 0.165;
@@ -3864,10 +3953,13 @@ export const Mockup3DViewport = forwardRef<
     const isDangler = archetype === 'dangler-drop';
     const isCarryBag = archetype === 'carry-bag';
     const isPromoPen = archetype === 'promo-pen';
-    const calPadY = isCal ? 0.32 : isDangler ? 0.44 : 0.14;
+    const isBunting = archetype === 'bunting-banner';
+    const calPadY = isCal ? 0.32 : isDangler ? 0.44 : isCarryBag ? 0.34 : 0.14;
     const targetY = isPromoPen
       ? 0.14
-      : Math.max(0.24, dim.height * 0.5 + (isCal ? 0.08 : isDangler ? 0.10 : 0));
+      : isBunting
+        ? 0.72
+        : Math.max(0.24, dim.height * 0.5 + (isCal || isCarryBag ? 0.08 : isDangler ? 0.10 : 0));
     const aspect = Math.max(0.38, cameraRef.current?.aspect || 1.35);
     const halfTan = Math.tan((18 * Math.PI) / 180);
 
@@ -3885,7 +3977,9 @@ export const Mockup3DViewport = forwardRef<
     if (preset === 'front') {
       const d = isPromoPen
         ? fitFaceDist(1.66, 0.42, 0.42)
-        : fitFaceDist(dim.width, dim.height + calPadY, dim.depth);
+        : isBunting
+          ? fitFaceDist(2.92, 1.38, 0.30)
+          : fitFaceDist(dim.width, dim.height + calPadY, dim.depth);
       if (isShrinkFilm) {
         return {
           pos: new THREE.Vector3(d * 0.06, targetY + d * 0.30, d * 0.96),
@@ -3906,7 +4000,9 @@ export const Mockup3DViewport = forwardRef<
     if (preset === 'back') {
       const d = isPromoPen
         ? fitFaceDist(1.66, 0.42, 0.42)
-        : fitFaceDist(dim.width, dim.height + calPadY, dim.depth);
+        : isBunting
+          ? fitFaceDist(2.92, 1.38, 0.30)
+          : fitFaceDist(dim.width, dim.height + calPadY, dim.depth);
       if (isShrinkFilm) {
         return {
           pos: new THREE.Vector3(-d * 0.04, targetY + d * 0.28, -d * 0.96),
@@ -3931,6 +4027,13 @@ export const Mockup3DViewport = forwardRef<
           look: new THREE.Vector3(-0.08, targetY + 0.02, 0),
         };
       }
+      if (isBunting) {
+        const d = fitFaceDist(0.65, 1.15, 2.55);
+        return {
+          pos: new THREE.Vector3(-d, targetY + 0.06, 0.22),
+          look: new THREE.Vector3(0, targetY, 0),
+        };
+      }
       const d = fitFaceDist(dim.depth, dim.height + calPadY, dim.width);
       return {
         pos: new THREE.Vector3(-d, targetY + (isShrinkFilm ? d * 0.24 : 0.05), 0.06),
@@ -3944,6 +4047,13 @@ export const Mockup3DViewport = forwardRef<
           look: new THREE.Vector3(0.08, targetY + 0.02, 0),
         };
       }
+      if (isBunting) {
+        const d = fitFaceDist(0.65, 1.15, 2.55);
+        return {
+          pos: new THREE.Vector3(d, targetY + 0.06, 0.22),
+          look: new THREE.Vector3(0, targetY, 0),
+        };
+      }
       const d = fitFaceDist(dim.depth, dim.height + calPadY, dim.width);
       return {
         pos: new THREE.Vector3(d, targetY + (isShrinkFilm ? d * 0.24 : 0.05), 0.06),
@@ -3951,6 +4061,13 @@ export const Mockup3DViewport = forwardRef<
       };
     }
     if (preset === 'top') {
+      if (isBunting) {
+        const dTop = fitFaceDist(2.68, 0.72, 1.12) + 0.25;
+        return {
+          pos: new THREE.Vector3(0.01, targetY + dTop * 0.92, dTop * 0.28),
+          look: new THREE.Vector3(0, targetY, 0),
+        };
+      }
       if (isCarryBag) {
         // Elevated top-down view frames all 4 sides, inner cuffs, handles & reinforced bottom card cleanly
         const topDist = Math.max(
@@ -3992,6 +4109,13 @@ export const Mockup3DViewport = forwardRef<
       };
     }
     if (preset === 'bottom') {
+      if (isBunting) {
+        const dBot = fitFaceDist(2.68, 0.72, 1.12);
+        return {
+          pos: new THREE.Vector3(0.01, targetY - dBot * 0.90, dBot * 0.28),
+          look: new THREE.Vector3(0, targetY, 0),
+        };
+      }
       if (isGumPad) {
         const dPad = fitFaceDist(dim.width * 1.18, dim.height * 1.18, dim.depth);
         return {
@@ -4030,6 +4154,24 @@ export const Mockup3DViewport = forwardRef<
       };
     }
 
+    if (isBunting) {
+      const vertExtent = 1.46;
+      const horizExtent = 2.86;
+      const heroDist = Math.max(
+        vertExtent / (2 * halfTan * 0.72),
+        horizExtent / (2 * halfTan * aspect * (aspect < 0.85 ? 0.62 : 0.76)),
+        2.6,
+      );
+      return {
+        pos: new THREE.Vector3(
+          heroDist * 0.22,
+          targetY + heroDist * 0.11,
+          heroDist * 0.96,
+        ),
+        look: new THREE.Vector3(0, targetY, 0),
+      };
+    }
+
     if (isShrinkFilm) {
       const vertExtent = dim.height * 1.05 + dim.depth * 0.42;
       const horizExtent = dim.width * 1.14;
@@ -4051,7 +4193,7 @@ export const Mockup3DViewport = forwardRef<
     const vertExtent =
       dim.height * 0.96 +
       Math.max(dim.width, dim.depth) * 0.42 +
-      (isCal ? 0.28 : isDangler ? 0.36 : 0.16);
+      (isCal ? 0.28 : isDangler ? 0.36 : isCarryBag ? 0.32 : 0.16);
     const horizExtent = Math.hypot(dim.width, dim.depth) * 1.02;
     const heroDist = Math.max(
       vertExtent / (2 * halfTan * 0.74),
@@ -4697,6 +4839,7 @@ export const Mockup3DViewport = forwardRef<
             productName,
             sizeLabel,
             aspect,
+            archetype === 'bunting-banner',
           );
           tex.needsUpdate = true;
           if (faceId === 'front') redrawCalendarMonths(cached);
@@ -4710,6 +4853,7 @@ export const Mockup3DViewport = forwardRef<
             productName,
             sizeLabel,
             aspect,
+            archetype === 'bunting-banner',
           );
           tex.needsUpdate = true;
           if (faceId === 'front') redrawCalendarMonths(null);
@@ -4726,6 +4870,7 @@ export const Mockup3DViewport = forwardRef<
               productName,
               sizeLabel,
               aspect,
+              archetype === 'bunting-banner',
             );
             tex.needsUpdate = true;
             if (faceId === 'front') redrawCalendarMonths(img);
@@ -4743,6 +4888,7 @@ export const Mockup3DViewport = forwardRef<
           productName,
           sizeLabel,
           aspect,
+          archetype === 'bunting-banner',
         );
         tex.needsUpdate = true;
         if (faceId === 'front') redrawCalendarMonths(null);

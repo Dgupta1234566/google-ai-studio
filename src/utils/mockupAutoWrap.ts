@@ -472,16 +472,18 @@ function renderTailoredSideCanvas(
       ctx.fillStyle = '#FAF8F4';
       ctx.fillRect(0, 0, W, H);
       const topH = Math.round(H * 0.16);
-      const thumbW = Math.round(W * 0.24);
+      const thumbW = Math.round(W * 0.22);
       drawArtworkBox(ctx, img, 0, 0, thumbW, topH, backgroundHex, 'contain', 0.10);
       ctx.fillStyle = accentHex;
       ctx.fillRect(thumbW, 0, W - thumbW, topH);
+      const titleCx = thumbW + (W - thumbW) / 2;
+      const titleMaxW = W - thumbW - pad * 1.2;
       ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(13, Math.round(topH * 0.34))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), thumbW + pad * 0.7, topH * 0.44, W - thumbW - pad * 1.4);
+      ctx.fillText(productName.toUpperCase(), titleCx, topH * 0.44, titleMaxW);
       ctx.font = `700 ${Math.max(11, Math.round(topH * 0.24))}px monospace`;
-      ctx.fillText('2026 FULL YEAR PLANNER', thumbW + pad * 0.7, topH * 0.76, W - thumbW - pad * 1.4);
+      ctx.fillText('2026 FULL YEAR PLANNER', titleCx, topH * 0.76, titleMaxW);
 
       const gridY = topH + Math.round(pad * 0.55);
       const gridH = H - gridY - Math.round(pad * 0.55);
@@ -545,13 +547,15 @@ function renderTailoredSideCanvas(
       drawArtworkBox(ctx, img, 0, 0, thumbW, H, backgroundHex, 'contain', 0.10);
       ctx.fillStyle = accentHex;
       ctx.fillRect(thumbW, 0, W - thumbW, Math.round(H * 0.16));
+      const botCx = thumbW + (W - thumbW) / 2;
+      const botMaxW = W - thumbW - pad * 1.6;
       ctx.fillStyle = '#FAF8F4';
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(14, Math.round(H * 0.28))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), thumbW + pad, H * 0.56, W - thumbW - pad * 2);
+      ctx.fillText(productName.toUpperCase(), botCx, H * 0.56, botMaxW);
       ctx.fillStyle = 'rgba(250,248,244,0.75)';
       ctx.font = `600 ${Math.max(10, Math.round(H * 0.18))}px monospace`;
-      ctx.fillText(sizeLabel, thumbW + pad, H * 0.82, W - thumbW - pad * 2);
+      ctx.fillText(sizeLabel, botCx, H * 0.82, botMaxW);
       return c.toDataURL('image/png');
     }
   }
@@ -562,16 +566,18 @@ function renderTailoredSideCanvas(
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, W, H);
       const headH = Math.round(H * 0.22);
-      const thumbW = Math.round(W * 0.30);
+      const thumbW = Math.round(W * 0.28);
       drawArtworkBox(ctx, img, 0, 0, thumbW, headH, backgroundHex, 'contain', 0.10);
       ctx.fillStyle = accentHex;
       ctx.fillRect(thumbW, 0, W - thumbW, headH);
+      const headCx = thumbW + (W - thumbW) / 2;
+      const headMaxW = W - thumbW - pad * 1.2;
       ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(15, Math.round(unit * 0.055))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), thumbW + pad * 0.7, headH * 0.48, W - thumbW - pad);
+      ctx.fillText(productName.toUpperCase(), headCx, headH * 0.48, headMaxW);
       ctx.font = `600 ${Math.max(11, Math.round(unit * 0.036))}px monospace`;
-      ctx.fillText(`${sizeLabel} · 80 GSM MAPLITHO`, thumbW + pad * 0.7, headH * 0.76, W - thumbW - pad);
+      ctx.fillText(`${sizeLabel} · 80 GSM MAPLITHO`, headCx, headH * 0.76, headMaxW);
 
       ctx.strokeStyle = 'rgba(20, 42, 76, 0.16)';
       ctx.lineWidth = 2;
@@ -646,27 +652,27 @@ function renderTailoredSideCanvas(
         const bodyW = W - spineW - pad * 2;
         const bodyH = H - topH - footH - pad * 1.5;
         if (artworkOrientation === 'horizontal') {
-          const leftBoxW = Math.round(bodyW * 0.44);
+          const innerCx = spineW + (W - spineW) / 2;
+          const artH = Math.round(bodyH * 0.62);
           drawArtworkBox(
             ctx,
             img,
             spineW + pad,
             topH + pad * 0.75,
-            leftBoxW,
-            bodyH,
+            bodyW,
+            artH,
             backgroundHex,
             'contain',
             0.06,
           );
-          const tx = spineW + pad * 1.5 + leftBoxW;
-          const maxTw = W - tx - pad;
+          const maxTw = bodyW;
           ctx.fillStyle = inkHex;
-          ctx.textAlign = 'left';
-          ctx.font = `900 ${Math.max(15, Math.round(unit * 0.075))}px Arial, sans-serif`;
-          ctx.fillText(productName.toUpperCase(), tx, topH + bodyH * 0.46, maxTw);
+          ctx.textAlign = 'center';
+          ctx.font = `900 ${Math.max(15, Math.round(unit * 0.072))}px Arial, sans-serif`;
+          ctx.fillText(productName.toUpperCase(), innerCx, topH + artH + bodyH * 0.16, maxTw);
           ctx.fillStyle = accentHex;
-          ctx.font = `700 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
-          ctx.fillText(sizeLabel.toUpperCase(), tx, topH + bodyH * 0.62, maxTw);
+          ctx.font = `700 ${Math.max(11, Math.round(unit * 0.042))}px monospace`;
+          ctx.fillText(sizeLabel.toUpperCase(), innerCx, topH + artH + bodyH * 0.28, maxTw);
         } else {
           drawArtworkBox(
             ctx,
@@ -832,26 +838,31 @@ function renderTailoredSideCanvas(
     const logoS = Math.round(Math.min(innerH * 0.76, slotW * 0.36));
     for (let i = 0; i < 3; i++) {
       const sx = Math.round(i * slotW);
-      const lx = sx + Math.round(slotW * 0.08);
+      const slotCx = sx + slotW / 2;
+      const lx = sx + Math.round(slotW * 0.06);
       const ly = edgeH + Math.round((innerH - logoS) / 2);
       drawArtworkBox(ctx, img, lx, ly, logoS, logoS, backgroundHex, 'contain', 0.08);
+      const textLeft = lx + logoS + 8;
+      const textMaxW = Math.max(24, sx + slotW - Math.round(slotW * 0.05) - textLeft);
+      const textCx = textLeft + textMaxW / 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
-      ctx.font = `800 ${Math.max(12, Math.round(innerH * 0.28))}px Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${Math.max(11, Math.round(innerH * 0.26))}px Arial, sans-serif`;
       ctx.fillText(
         productName.toUpperCase(),
-        lx + logoS + 10,
+        textCx,
         edgeH + innerH * 0.46,
-        slotW - logoS - 24,
+        textMaxW,
       );
       ctx.fillStyle = accentHex;
-      ctx.font = `700 ${Math.max(10, Math.round(innerH * 0.20))}px monospace`;
+      ctx.font = `700 ${Math.max(9, Math.round(innerH * 0.19))}px monospace`;
       ctx.fillText(
         sizeLabel.toUpperCase(),
-        lx + logoS + 10,
+        textCx,
         edgeH + innerH * 0.74,
-        slotW - logoS - 24,
+        textMaxW,
       );
+      void slotCx;
     }
     return c.toDataURL('image/png');
   }
@@ -883,16 +894,17 @@ function renderTailoredSideCanvas(
       ctx.roundRect(iconX, iconY, iconBox, iconBox, Math.round(iconBox * 0.14));
       ctx.stroke();
 
-      const txtX = iconX + iconBox + Math.round(W * 0.04);
-      const maxTxtW = W - trimW - txtX - Math.round(W * 0.04);
+      const txtLeft = iconX + iconBox + Math.round(W * 0.03);
+      const maxTxtW = W - trimW - txtLeft - Math.round(W * 0.035);
+      const txtCx = txtLeft + maxTxtW / 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
-      ctx.font = `900 ${Math.max(24, Math.round(H * 0.34))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), txtX, H * 0.48, maxTxtW);
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.max(22, Math.round(H * 0.32))}px Arial, sans-serif`;
+      ctx.fillText(productName.toUpperCase(), txtCx, H * 0.48, maxTxtW);
 
       ctx.fillStyle = accentHex;
-      ctx.font = `700 ${Math.max(14, Math.round(H * 0.16))}px monospace`;
-      ctx.fillText(`CUSTOM EDITION · ${sizeLabel.toUpperCase()}`, txtX, H * 0.76, maxTxtW);
+      ctx.font = `700 ${Math.max(13, Math.round(H * 0.16))}px monospace`;
+      ctx.fillText(`CUSTOM EDITION · ${sizeLabel.toUpperCase()}`, txtCx, H * 0.76, maxTxtW);
       return c.toDataURL('image/png');
     }
     if (faceId === 'back' || faceId === 'left') {
@@ -920,20 +932,21 @@ function renderTailoredSideCanvas(
       ctx.roundRect(iconX, iconY, iconBox, iconBox, Math.round(iconBox * 0.14));
       ctx.stroke();
 
-      const txtX = iconX + iconBox + Math.round(W * 0.035);
-      const maxTxtW = W - trimW - txtX - Math.round(W * 0.04);
+      const txtLeft = iconX + iconBox + Math.round(W * 0.03);
+      const maxTxtW = W - trimW - txtLeft - Math.round(W * 0.035);
+      const txtCx = txtLeft + maxTxtW / 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
-      ctx.font = `900 ${Math.max(20, Math.round(H * 0.28))}px Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.max(18, Math.round(H * 0.28))}px Arial, sans-serif`;
       const headline =
         faceId === 'back'
           ? `${productName.toUpperCase()} · ${sizeLabel.toUpperCase()}`
           : `${productName.toUpperCase()} · SIGNATURE`;
-      ctx.fillText(headline, txtX, H * (faceId === 'back' ? 0.45 : 0.58), maxTxtW);
+      ctx.fillText(headline, txtCx, H * (faceId === 'back' ? 0.45 : 0.58), maxTxtW);
       if (faceId === 'back') {
         ctx.fillStyle = accentHex;
-        ctx.font = `700 ${Math.max(12, Math.round(H * 0.14))}px monospace`;
-        ctx.fillText('CUSTOM BRANDED PEN · WWW.EXCELPRINTPACKS.COM', txtX, H * 0.72, maxTxtW);
+        ctx.font = `700 ${Math.max(11, Math.round(H * 0.14))}px monospace`;
+        ctx.fillText('CUSTOM BRANDED PEN · WWW.EXCELPRINTPACKS.COM', txtCx, H * 0.72, maxTxtW);
       }
       return c.toDataURL('image/png');
     }
@@ -952,12 +965,13 @@ function renderTailoredSideCanvas(
       const badgeY = Math.round((H - badgeS) / 2);
       drawArtworkBox(ctx, img, badgeX, badgeY, badgeS, badgeS, backgroundHex, 'contain', 0.10);
 
+      const txtLeft = badgeX + badgeS + Math.round(W * 0.015);
+      const txtMaxW = Math.max(40, W - trimW - txtLeft - 10);
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `900 ${Math.max(16, Math.round(H * 0.30))}px Arial, sans-serif`;
-      const txtX = badgeX + badgeS + Math.round(W * 0.015);
-      ctx.fillText(productName.toUpperCase(), txtX, H * 0.52, Math.max(40, W - trimW - txtX - 10));
+      ctx.font = `900 ${Math.max(14, Math.round(H * 0.28))}px Arial, sans-serif`;
+      ctx.fillText(productName.toUpperCase(), txtLeft + txtMaxW / 2, H * 0.52, txtMaxW);
       return c.toDataURL('image/png');
     }
     if (faceId === 'right') {
@@ -1001,13 +1015,16 @@ function renderTailoredSideCanvas(
       ctx.strokeRect(10, 10, W - 20, H - 20);
       const thumbS = Math.round(H * 0.58);
       drawArtworkBox(ctx, img, 24, Math.round((H - thumbS) / 2), thumbS, thumbS, backgroundHex, 'contain', 0.08);
+      const txtLeft = 36 + thumbS;
+      const txtMaxW = Math.max(40, W - txtLeft - 24);
+      const txtCx = txtLeft + txtMaxW / 2;
       ctx.fillStyle = '#FAF8F4';
-      ctx.textAlign = 'left';
-      ctx.font = `900 ${Math.max(18, Math.round(H * 0.22))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), 38 + thumbS, H * 0.46, W - thumbS - 64);
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.max(16, Math.round(H * 0.22))}px Arial, sans-serif`;
+      ctx.fillText(productName.toUpperCase(), txtCx, H * 0.46, txtMaxW);
       ctx.fillStyle = accentHex;
-      ctx.font = `700 ${Math.max(12, Math.round(H * 0.13))}px monospace`;
-      ctx.fillText(sizeLabel.toUpperCase(), 38 + thumbS, H * 0.72, W - thumbS - 64);
+      ctx.font = `700 ${Math.max(11, Math.round(H * 0.13))}px monospace`;
+      ctx.fillText(sizeLabel.toUpperCase(), txtCx, H * 0.72, txtMaxW);
       return c.toDataURL('image/png');
     }
   }
@@ -1046,15 +1063,15 @@ function renderTailoredSideCanvas(
 
       let ty = collarH + heroH + pad * 1.25;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(14, Math.round(unit * 0.062))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), pad, ty, W - pad * 2);
+      ctx.fillText(productName.toUpperCase(), W / 2, ty, W - pad * 2);
       ctx.fillStyle = mutedInk;
       ctx.font = `600 ${Math.max(11, Math.round(unit * 0.042))}px monospace`;
       ty += Math.round(unit * 0.075);
-      ctx.fillText(`• NET SPEC: ${sizeLabel.toUpperCase()}`, pad, ty, W - pad * 2);
+      ctx.fillText(`• NET SPEC: ${sizeLabel.toUpperCase()}`, W / 2, ty, W - pad * 2);
       ty += Math.round(unit * 0.068);
-      ctx.fillText('• SEALED TAMPERPROOF', pad, ty, W - pad * 2);
+      ctx.fillText('• SEALED TAMPERPROOF', W / 2, ty, W - pad * 2);
 
       const barH = Math.round(H * 0.14);
       drawBarcode(ctx, pad, H - footH - pad * 0.65 - barH, W - pad * 2, barH, backgroundHex);
@@ -1322,12 +1339,16 @@ function renderTailoredSideCanvas(
         ctx.arc(W * rx, H * 0.42, Math.max(5, Math.round(H * 0.05)), 0, Math.PI * 2);
         ctx.fill();
       });
-      const crestS = Math.round(H * 0.46);
-      drawArtworkBox(ctx, img, Math.round(W * 0.34), Math.round(H * 0.16), crestS, crestS, backgroundHex, 'contain', 0.10);
+      const crestS = Math.round(H * 0.44);
+      const safeLeft = W * 0.34;
+      const safeRight = W * 0.67;
+      drawArtworkBox(ctx, img, Math.round(safeLeft), Math.round(H * 0.16), crestS, crestS, backgroundHex, 'contain', 0.10);
+      const txtLeft = safeLeft + crestS + Math.round(W * 0.012);
+      const txtMaxW = Math.max(24, safeRight - txtLeft);
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
-      ctx.font = `800 ${Math.max(12, Math.round(H * 0.14))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), W * 0.36 + crestS, H * 0.44, W * 0.67 - (W * 0.36 + crestS));
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${Math.max(11, Math.round(H * 0.14))}px Arial, sans-serif`;
+      ctx.fillText(productName.toUpperCase(), txtLeft + txtMaxW / 2, H * 0.44, txtMaxW);
 
       ctx.fillStyle = accentHex;
       ctx.fillRect(0, H - sealH, W, sealH);
@@ -1467,20 +1488,20 @@ function renderTailoredSideCanvas(
         ctx.fillText('PRODUCT SPECS & DIRECTIONS', W / 2, headH * 0.66, W - pad * 2);
 
         const cardH = Math.round(H * 0.42);
-        const thumbS = Math.round(Math.min(W * 0.32, cardH * 0.56));
-        drawContainedCard(pad, Math.round(headH + pad * 0.7), thumbS, thumbS, 0.12);
+        const thumbS = Math.round(Math.min(W * 0.30, cardH * 0.54));
+        drawContainedCard(Math.round((W - thumbS) / 2), Math.round(headH + pad * 0.55), thumbS, thumbS, 0.12);
 
-        ctx.textAlign = 'left';
-        const tx = pad + thumbS + Math.round(pad * 0.6);
-        const maxTw = W - tx - pad;
+        const maxTw = W - pad * 1.8;
+        const textTop = headH + pad * 0.9 + thumbS + Math.round(unit * 0.06);
+        ctx.textAlign = 'center';
         ctx.fillStyle = inkHex;
-        ctx.font = `900 ${Math.max(15, Math.round(unit * 0.068))}px Arial, sans-serif`;
-        ctx.fillText(productName.toUpperCase(), tx, headH + pad * 1.4, maxTw);
+        ctx.font = `900 ${Math.max(14, Math.round(unit * 0.064))}px Arial, sans-serif`;
+        ctx.fillText(productName.toUpperCase(), W / 2, textTop, maxTw);
         ctx.fillStyle = mutedInk;
-        ctx.font = `700 ${Math.max(10, Math.round(unit * 0.042))}px monospace`;
-        ctx.fillText(`360° PRINTED SHRINK SLEEVE`, tx, headH + pad * 2.3, maxTw);
-        ctx.fillText(`50μ ROTOGRAVURE PVC FILM`, tx, headH + pad * 3.1, maxTw);
-        ctx.fillText(sizeLabel.toUpperCase(), tx, headH + pad * 3.9, maxTw);
+        ctx.font = `700 ${Math.max(10, Math.round(unit * 0.038))}px monospace`;
+        ctx.fillText(`360° PRINTED SHRINK SLEEVE`, W / 2, textTop + Math.round(unit * 0.072), maxTw);
+        ctx.fillText(`50μ ROTOGRAVURE PVC FILM`, W / 2, textTop + Math.round(unit * 0.136), maxTw);
+        ctx.fillText(sizeLabel.toUpperCase(), W / 2, textTop + Math.round(unit * 0.20), maxTw);
 
         drawBarcode(ctx, pad, Math.round(H * 0.61), W - pad * 2, Math.round(H * 0.21), backgroundHex);
         ctx.fillStyle = '#FFFFFF';
@@ -1778,14 +1799,14 @@ function renderTailoredSideCanvas(
       drawArtworkBox(ctx, img, pad, bandH + pad * 0.4, W - pad * 2, heroH, backgroundHex, 'contain', 0.08);
 
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `900 ${Math.max(14, Math.round(unit * 0.075))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), pad, bandH + heroH + pad * 1.4, W - pad * 2);
+      ctx.fillText(productName.toUpperCase(), W / 2, bandH + heroH + pad * 1.4, W - pad * 2);
 
       ctx.fillStyle = mutedInk;
       ctx.font = `600 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
-      ctx.fillText(`• ${sizeLabel.toUpperCase()}`, pad, bandH + heroH + pad * 2.15, W - pad * 2);
-      ctx.fillText('• FULL-COLOR TRI-FOLD', pad, bandH + heroH + pad * 2.85, W - pad * 2);
+      ctx.fillText(`• ${sizeLabel.toUpperCase()}`, W / 2, bandH + heroH + pad * 2.15, W - pad * 2);
+      ctx.fillText('• FULL-COLOR TRI-FOLD', W / 2, bandH + heroH + pad * 2.85, W - pad * 2);
 
       ctx.fillStyle = inkHex;
       ctx.fillRect(0, H - footH, W, footH);
@@ -1809,12 +1830,12 @@ function renderTailoredSideCanvas(
       drawArtworkBox(ctx, img, pad, bandH + pad * 0.45, W - pad * 2, heroH, backgroundHex, 'contain', 0.08);
 
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(14, Math.round(unit * 0.062))}px Arial, sans-serif`;
-      ctx.fillText('TRI-FOLD BROCHURE SPECS', pad, bandH + heroH + pad * 1.35, W - pad * 2);
+      ctx.fillText('TRI-FOLD BROCHURE SPECS', W / 2, bandH + heroH + pad * 1.35, W - pad * 2);
       ctx.fillStyle = mutedInk;
       ctx.font = `600 ${Math.max(11, Math.round(unit * 0.042))}px monospace`;
-      ctx.fillText(`• ${sizeLabel.toUpperCase()}`, pad, bandH + heroH + pad * 2.05, W - pad * 2);
+      ctx.fillText(`• ${sizeLabel.toUpperCase()}`, W / 2, bandH + heroH + pad * 2.05, W - pad * 2);
 
       const barH = Math.round(H * 0.14);
       drawBarcode(ctx, pad, H - footH - pad * 0.65 - barH, W - pad * 2, barH, backgroundHex);
@@ -1868,15 +1889,16 @@ function renderTailoredSideCanvas(
         const badgeS = Math.round(H * 0.56);
         const badgeX = Math.round(pad * 0.5);
         drawArtworkBox(ctx, img, badgeX, Math.round((H - badgeS) / 2), badgeS, badgeS, backgroundHex, 'contain', 0.10);
+        const txLeft = badgeX + badgeS + Math.round(pad * 0.5);
+        const txMaxW = Math.max(40, W - txLeft - pad);
         ctx.fillStyle = '#FAF8F4';
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'center';
         ctx.font = `700 ${Math.max(13, Math.round(H * 0.28))}px monospace`;
-        const tx = badgeX + badgeS + Math.round(pad * 0.6);
         ctx.fillText(
           faceId === 'left' ? productName.toUpperCase() : sizeLabel.toUpperCase(),
-          tx,
+          txLeft + txMaxW / 2,
           H * 0.60,
-          Math.max(40, W - tx - pad),
+          txMaxW,
         );
         return c.toDataURL('image/png');
       }
@@ -1885,14 +1907,16 @@ function renderTailoredSideCanvas(
         ctx.fillRect(0, 0, W, H);
         const thumbW = Math.min(Math.round(W * 0.22), Math.round(H * 1.4));
         drawArtworkBox(ctx, img, 0, 0, thumbW, H, backgroundHex, 'contain', 0.10);
+        const txLeft = thumbW + pad * 0.6;
+        const txMaxW = Math.max(40, W - txLeft - pad * 0.8);
         ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'center';
         ctx.font = `800 ${Math.max(13, Math.round(H * 0.36))}px monospace`;
         ctx.fillText(
           `${productName.toUpperCase()} · TOP CLAMP`,
-          thumbW + pad * 0.8,
+          txLeft + txMaxW / 2,
           H * 0.62,
-          W - thumbW - pad * 1.5,
+          txMaxW,
         );
         return c.toDataURL('image/png');
       }
@@ -1992,11 +2016,12 @@ function renderTailoredSideCanvas(
       const badgeS = Math.round(H * 0.52);
       const badgeX = Math.round(pad * 0.9);
       drawArtworkBox(ctx, img, badgeX, Math.round(H * 0.22), badgeS, badgeS, backgroundHex, 'contain', 0.10);
+      const txLeft = badgeX + badgeS + Math.round(pad * 0.6);
+      const txMaxW = Math.max(40, W - txLeft - pad);
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `900 ${Math.max(15, Math.round(H * 0.28))}px Arial, sans-serif`;
-      const tx = badgeX + badgeS + Math.round(pad * 0.8);
-      ctx.fillText(productName.toUpperCase(), tx, H * 0.55, Math.max(40, W - tx - pad));
+      ctx.fillText(productName.toUpperCase(), txLeft + txMaxW / 2, H * 0.55, txMaxW);
       ctx.fillStyle = inkHex;
       ctx.fillRect(0, Math.round(H * 0.82), W, Math.round(H * 0.18));
       ctx.fillStyle = backgroundHex;
@@ -2028,9 +2053,9 @@ function renderTailoredSideCanvas(
   const lidSeamY = Math.round(H * 0.32);
 
   if (faceId === 'front') {
-    if (palette.isFramedLogo || useFramedFront) {
-      const topH = Math.round(H * (isRigid ? 0.08 : 0.06));
-      const footH = Math.round(H * 0.12);
+    if (palette.isFramedLogo || useFramedFront || archetype === 'corrugated-box') {
+      const topH = Math.round(H * (isRigid ? 0.08 : 0.065));
+      const footH = Math.round(H * 0.13);
       ctx.fillStyle = accentHex;
       ctx.fillRect(0, 0, W, topH);
       if (isRigid) {
@@ -2043,27 +2068,26 @@ function renderTailoredSideCanvas(
       }
       const safeY = isRigid ? Math.max(topH + pad * 0.4, lidSeamY + pad * 0.3) : topH + pad * 0.5;
       const bodyH = Math.max(40, H - footH - safeY - pad * 0.5);
-      if (artworkOrientation === 'horizontal') {
-        const leftW = Math.round((W - pad * 2) * 0.42);
-        drawArtworkBox(ctx, img, pad, safeY, leftW, bodyH, backgroundHex, 'contain', 0.06);
-        const tx = pad * 1.5 + leftW;
-        const maxTw = W - tx - pad;
+      if (artworkOrientation === 'horizontal' && W >= H * 1.1) {
+        const artH = Math.round(bodyH * 0.58);
+        drawArtworkBox(ctx, img, pad, safeY, W - pad * 2, artH, backgroundHex, 'contain', 0.07);
+        const maxTw = Math.max(60, W - pad * 2);
         ctx.fillStyle = inkHex;
-        ctx.textAlign = 'left';
-        ctx.font = `900 ${Math.max(15, Math.round(Math.min(unit * 0.095, bodyH * 0.28)))}px Arial, sans-serif`;
-        ctx.fillText(productName.toUpperCase(), tx, safeY + bodyH * 0.46, maxTw);
+        ctx.textAlign = 'center';
+        ctx.font = `900 ${Math.max(14, Math.round(Math.min(unit * 0.088, bodyH * 0.22)))}px Arial, sans-serif`;
+        ctx.fillText(productName.toUpperCase(), W / 2, safeY + artH + bodyH * 0.18, maxTw);
         ctx.fillStyle = accentHex;
-        ctx.font = `700 ${Math.max(11, Math.round(Math.min(unit * 0.050, bodyH * 0.16)))}px monospace`;
-        ctx.fillText(sizeLabel.toUpperCase(), tx, safeY + bodyH * 0.68, maxTw);
+        ctx.font = `700 ${Math.max(10, Math.round(Math.min(unit * 0.044, bodyH * 0.13)))}px monospace`;
+        ctx.fillText(sizeLabel.toUpperCase(), W / 2, safeY + artH + bodyH * 0.34, maxTw);
       } else {
-        drawArtworkBox(ctx, img, pad, safeY, W - pad * 2, bodyH, backgroundHex, 'contain', 0.07);
+        drawArtworkBox(ctx, img, pad, safeY, W - pad * 2, bodyH, backgroundHex, 'contain', 0.08);
       }
 
       ctx.fillStyle = inkHex;
       ctx.fillRect(0, H - footH, W, footH);
       ctx.fillStyle = backgroundHex;
       ctx.textAlign = 'center';
-      ctx.font = `800 ${Math.max(14, Math.round(footH * 0.36))}px Arial, sans-serif`;
+      ctx.font = `800 ${Math.max(13, Math.round(footH * 0.36))}px Arial, sans-serif`;
       ctx.fillText(productName.toUpperCase(), W / 2, H - footH * 0.54, W - pad * 2);
       ctx.fillStyle = accentHex;
       ctx.font = `700 ${Math.max(10, Math.round(footH * 0.24))}px monospace`;
@@ -2083,9 +2107,9 @@ function renderTailoredSideCanvas(
     ctx.fillStyle = accentHex;
     ctx.fillRect(0, 0, W, headerH);
     ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'center';
     ctx.font = `800 ${Math.max(15, Math.round(headerH * 0.46))}px Arial, sans-serif`;
-    ctx.fillText(productName.toUpperCase(), pad, Math.round(headerH * 0.65), W - pad * 2);
+    ctx.fillText(productName.toUpperCase(), W / 2, Math.round(headerH * 0.65), W - pad * 2);
     if (isRigid) {
       ctx.strokeStyle = accentHex;
       ctx.lineWidth = 2.5;
@@ -2104,22 +2128,24 @@ function renderTailoredSideCanvas(
         : [`SIZE: ${sizeLabel}`, 'CUSTOM OFFSET PRINTED', 'EXCEL PRINT & PACKS'];
 
     if (isWide) {
-      const photoW = Math.round(W * 0.36);
+      const photoW = Math.round(W * 0.34);
       drawArtworkBox(ctx, img, pad * 0.6, safeTop + pad * 0.4, photoW - pad * 0.6, bodyH - pad * 0.8, backgroundHex, 'contain', 0.07);
 
-      const colX = photoW + pad;
+      const colX = photoW + pad * 0.8;
       const colMaxW = W - colX - pad;
-      const barW = Math.min(colMaxW * 0.48, Math.round(W * 0.24));
+      const barW = Math.min(colMaxW * 0.46, Math.round(W * 0.24));
       const barH = Math.min(bodyH * 0.72, Math.round(unit * 0.28));
-      const textMaxW = colMaxW - barW - pad * 0.6;
+      const textMaxW = Math.max(60, colMaxW - barW - pad * 0.6);
+      const textCx = colX + textMaxW / 2;
       ctx.fillStyle = inkHex;
+      ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(13, Math.round(Math.min(unit * 0.055, bodyH * 0.17)))}px Arial, sans-serif`;
-      ctx.fillText(specTitle, colX, safeTop + bodyH * 0.26, textMaxW);
+      ctx.fillText(specTitle, textCx, safeTop + bodyH * 0.26, textMaxW);
 
       ctx.fillStyle = mutedInk;
       ctx.font = `500 ${Math.max(10, Math.round(Math.min(unit * 0.04, bodyH * 0.13)))}px monospace`;
       detailLines.forEach((line, i) => {
-        ctx.fillText(line, colX, safeTop + bodyH * (0.48 + i * 0.18), textMaxW);
+        ctx.fillText(line, textCx, safeTop + bodyH * (0.48 + i * 0.18), textMaxW);
       });
 
       drawBarcode(ctx, W - pad - barW, safeTop + (bodyH - barH) / 2, barW, barH, backgroundHex);
@@ -2130,27 +2156,27 @@ function renderTailoredSideCanvas(
       let y = safeTop + heroH + pad * 1.25;
       const maxTextW = W - pad * 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(14, Math.round(unit * 0.058))}px Arial, sans-serif`;
-      ctx.fillText(specTitle, pad, y, maxTextW);
+      ctx.fillText(specTitle, W / 2, y, maxTextW);
 
       ctx.fillStyle = mutedInk;
       ctx.font = `500 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
       detailLines.forEach((line) => {
         y += Math.round(unit * 0.075);
-        ctx.fillText(line, pad, y, maxTextW);
+        ctx.fillText(line, W / 2, y, maxTextW);
       });
 
       ctx.strokeStyle = subtleRule;
       ctx.beginPath();
-      ctx.moveTo(0, y + pad * 0.42);
-      ctx.lineTo(W, y + pad * 0.42);
+      ctx.moveTo(pad, y + pad * 0.42);
+      ctx.lineTo(W - pad, y + pad * 0.42);
       ctx.stroke();
 
       y += pad * 0.9;
       ctx.fillStyle = accentHex;
       ctx.font = `700 ${Math.max(12, Math.round(unit * 0.046))}px monospace`;
-      ctx.fillText('EXCEL PRINT & PACKS', pad, y, maxTextW);
+      ctx.fillText('EXCEL PRINT & PACKS', W / 2, y, maxTextW);
 
       const barH = Math.round(bodyH * 0.17);
       drawBarcode(ctx, pad, H - footerH - pad * 0.7 - barH, W - pad * 2, barH, backgroundHex);
@@ -2180,18 +2206,19 @@ function renderTailoredSideCanvas(
     }
 
     if (isWide) {
-      const thumbW = Math.round(W * 0.38);
+      const thumbW = Math.round(W * 0.36);
       drawArtworkBox(ctx, img, pad * 0.6, safeTop + pad * 0.3, thumbW - pad * 0.6, bodyH - pad * 0.6, backgroundHex, 'contain', 0.07);
 
-      const tx = thumbW + pad;
-      const maxTw = W - tx - pad;
+      const tx = thumbW + pad * 0.8;
+      const maxTw = Math.max(60, W - tx - pad);
+      const txCx = tx + maxTw / 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(14, Math.round(Math.min(unit * 0.08, bodyH * 0.28)))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), tx, safeTop + bodyH * 0.42, maxTw);
+      ctx.fillText(productName.toUpperCase(), txCx, safeTop + bodyH * 0.42, maxTw);
       ctx.fillStyle = accentHex;
       ctx.font = `700 ${Math.max(11, Math.round(Math.min(unit * 0.05, bodyH * 0.18)))}px monospace`;
-      ctx.fillText(sizeLabel.toUpperCase(), tx, safeTop + bodyH * 0.72, maxTw);
+      ctx.fillText(sizeLabel.toUpperCase(), txCx, safeTop + bodyH * 0.72, maxTw);
     } else {
       const heroH = Math.round(bodyH * 0.42);
       drawArtworkBox(ctx, img, pad, safeTop + pad * 0.4, W - pad * 2, heroH, backgroundHex, 'contain', 0.07);
@@ -2244,29 +2271,30 @@ function renderTailoredSideCanvas(
       const photoW = Math.round(W * 0.32);
       drawArtworkBox(ctx, img, pad * 0.6, safeTop + pad * 0.3, photoW - pad * 0.6, bodyH - pad * 0.6, backgroundHex, 'contain', 0.07);
 
-      const colX = photoW + pad;
+      const colX = photoW + pad * 0.8;
       const barW = Math.min(Math.round(W * 0.28), W - colX - pad);
       const barH = Math.min(bodyH * 0.72, Math.round(H * 0.36));
-      const maxTw = W - colX - barW - pad * 1.4;
+      const maxTw = Math.max(60, W - colX - barW - pad * 1.4);
+      const colCx = colX + maxTw / 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(13, Math.round(Math.min(unit * 0.056, bodyH * 0.18)))}px Arial, sans-serif`;
-      ctx.fillText('HANDLING & CARE', colX, safeTop + bodyH * 0.28, maxTw);
+      ctx.fillText('HANDLING & CARE', colCx, safeTop + bodyH * 0.28, maxTw);
       ctx.fillStyle = mutedInk;
       ctx.font = `500 ${Math.max(10, Math.round(Math.min(unit * 0.042, bodyH * 0.14)))}px monospace`;
-      ctx.fillText(`• ${sizeLabel}`, colX, safeTop + bodyH * 0.52, maxTw);
-      ctx.fillText('• Keep away from moisture', colX, safeTop + bodyH * 0.72, maxTw);
+      ctx.fillText(`• ${sizeLabel}`, colCx, safeTop + bodyH * 0.52, maxTw);
+      ctx.fillText('• Keep away from moisture', colCx, safeTop + bodyH * 0.72, maxTw);
       drawBarcode(ctx, W - pad - barW, safeTop + (bodyH - barH) / 2, barW, barH, backgroundHex);
     } else {
       const maxTw = W - pad * 1.6;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `700 ${Math.max(13, Math.round(unit * 0.056))}px Arial, sans-serif`;
-      ctx.fillText('HANDLING & CARE', pad, safeTop + pad * 0.95, maxTw);
+      ctx.fillText('HANDLING & CARE', W / 2, safeTop + pad * 0.95, maxTw);
       ctx.fillStyle = mutedInk;
       ctx.font = `500 ${Math.max(11, Math.round(unit * 0.042))}px monospace`;
-      ctx.fillText('• Keep dry & cool', pad, safeTop + pad * 1.6, maxTw);
-      ctx.fillText(`• ${sizeLabel}`, pad, safeTop + pad * 2.15, maxTw);
+      ctx.fillText('• Keep dry & cool', W / 2, safeTop + pad * 1.6, maxTw);
+      ctx.fillText(`• ${sizeLabel}`, W / 2, safeTop + pad * 2.15, maxTw);
 
       const swatchY = safeTop + Math.round(bodyH * 0.34);
       const swatchH = Math.round(bodyH * 0.34);
@@ -2290,16 +2318,19 @@ function renderTailoredSideCanvas(
     if (archetype === 'corrugated-box') {
       // Top flap area clear of center kraft packing tape seam [0.40..0.60*H]
       const flapH = Math.round(H * 0.25);
-      const badgeW = Math.round(W * 0.28);
+      const badgeW = Math.round(W * 0.26);
       drawArtworkBox(ctx, img, pad, topBandH + pad * 0.4, badgeW, flapH, backgroundHex, 'contain', 0.08);
 
+      const txtLeft = pad * 1.5 + badgeW;
+      const txtMaxW = Math.max(60, W - txtLeft - pad);
+      const txtCx = txtLeft + txtMaxW / 2;
       ctx.fillStyle = inkHex;
-      ctx.textAlign = 'left';
+      ctx.textAlign = 'center';
       ctx.font = `800 ${Math.max(13, Math.round(unit * 0.052))}px Arial, sans-serif`;
-      ctx.fillText(productName.toUpperCase(), pad * 1.6 + badgeW, topBandH + flapH * 0.45, W - badgeW - pad * 3);
+      ctx.fillText(productName.toUpperCase(), txtCx, topBandH + flapH * 0.45, txtMaxW);
       ctx.fillStyle = mutedInk;
       ctx.font = `600 ${Math.max(10, Math.round(unit * 0.036))}px monospace`;
-      ctx.fillText('5-7 PLY E-FLUTE CORRUGATED', pad * 1.6 + badgeW, topBandH + flapH * 0.78, W - badgeW - pad * 3);
+      ctx.fillText('5-7 PLY E-FLUTE CORRUGATED', txtCx, topBandH + flapH * 0.78, txtMaxW);
 
       // Center Kraft packing tape seam on top RSC flaps
       const tapeH = Math.round(H * 0.18);
@@ -2338,7 +2369,7 @@ function renderTailoredSideCanvas(
     ctx.font = `700 ${Math.max(12, Math.round(topBarH * 0.44))}px monospace`;
     ctx.fillText(`BASE SPEC · ${productId.toUpperCase()}`, W / 2, topBarH * 0.65, W - pad * 2);
 
-    const badgeS = Math.min(Math.round((H - topBarH - botBarH) * 0.34), Math.round(W * 0.22));
+    const badgeS = Math.min(Math.round((H - topBarH - botBarH) * 0.32), Math.round(W * 0.22));
     drawArtworkBox(
       ctx,
       img,
@@ -2351,14 +2382,15 @@ function renderTailoredSideCanvas(
       0.08,
     );
 
-    const maxTw = W - pad * 3 - badgeS;
+    const maxTw = Math.max(60, W - pad * 3 - badgeS);
+    const txtCx = pad + maxTw / 2;
     ctx.fillStyle = inkHex;
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'center';
     ctx.font = `700 ${Math.max(11, Math.round(unit * 0.052))}px monospace`;
-    ctx.fillText('LOT : EP-2026-09A', pad, topBarH + Math.round((H - topBarH - botBarH) * 0.19), maxTw);
+    ctx.fillText('LOT : EP-2026-09A', txtCx, topBarH + Math.round((H - topBarH - botBarH) * 0.19), maxTw);
     ctx.fillStyle = mutedInk;
     ctx.font = `600 ${Math.max(11, Math.round(unit * 0.044))}px monospace`;
-    ctx.fillText(`SIZE: ${sizeLabel}`, pad, topBarH + Math.round((H - topBarH - botBarH) * 0.34), maxTw);
+    ctx.fillText(`SIZE: ${sizeLabel}`, txtCx, topBarH + Math.round((H - topBarH - botBarH) * 0.34), maxTw);
 
     const barH = Math.round(H * (isWide ? 0.28 : 0.22));
     const barY = H - botBarH - pad * 0.65 - barH;
@@ -2420,6 +2452,7 @@ export async function buildFullSixSideMockupFromPhoto(
     archetype === 'promo-pen' ||
     archetype === 'shrink-sleeve' ||
     archetype === 'carry-bag' ||
+    archetype === 'corrugated-box' ||
     archetype === 'bunting-banner' ||
     archetype === 'dangler-drop';
 

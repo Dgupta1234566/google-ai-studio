@@ -74,7 +74,7 @@ export const SERVICES: ServiceItem[] = [
       'Lamination, UV, foiling and embossing',
       'Paper and board of every GSM',
     ],
-    image: '/src/assets/images/hero_offset_press_1795674262436.jpg',
+    image: '/src/assets/images/service_offset_print_sheets_1797668493756.jpg',
   },
   {
     id: 'dummy-making',

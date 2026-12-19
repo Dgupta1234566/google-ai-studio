@@ -55,6 +55,7 @@ import {
   Mockup3DViewport,
   Mockup3DViewportHandle,
 } from './Mockup3DViewport';
+import { MockupStudioInsights } from './MockupStudioInsights';
 
 interface Mockup3DStudioProps {
   selectedProductId: string;
@@ -872,6 +873,8 @@ export function Mockup3DStudio({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Left Column: 3D Stage + Technical Workbench below Side Artwork Preview */}
+      <div className={isFullZoom ? 'contents' : 'lg:col-span-7 xl:col-span-8 space-y-5'}>
       {/* Left 3D Stage (supports full-screen viewport mode across laptop, tablet & mobile) */}
       <div
         ref={stageRef}
@@ -879,7 +882,7 @@ export function Mockup3DStudio({
         className={
           isFullZoom
             ? 'fixed inset-0 w-screen h-[100dvh] z-[9999] bg-[#EFECE4] dark:bg-[#151820] flex flex-col overflow-hidden'
-            : 'lg:col-span-7 xl:col-span-8 bg-white dark:bg-[#181B22] border border-[#111318]/14 dark:border-[#FAF8F4]/14 flex flex-col'
+            : 'bg-white dark:bg-[#181B22] border border-[#111318]/14 dark:border-[#FAF8F4]/14 flex flex-col'
         }
       >
         {/* Top Stage Metadata Bar (inline mode only; full-screen uses floating compact HUD) */}
@@ -1487,6 +1490,30 @@ export function Mockup3DStudio({
               })}
             </div>
           </div>
+        )}
+      </div>
+
+        {!isFullZoom && (
+          <MockupStudioInsights
+            product={product}
+            spec={spec}
+            activeSize={activeSize}
+            profile={profile}
+            unit={unit}
+            finish={finish}
+            faceArtworks={faceArtworks}
+            hasAnyCustomPhoto={hasAnyCustomPhoto}
+            onSelectSize={handleSizeSelect}
+            onSelectProduct={handleProductChange}
+            onFocusFace={(faceId) => {
+              if (!autoBuildSixSides) {
+                setTargetFace(faceId);
+              }
+              triggerPreset(faceId);
+            }}
+            onDownloadSnapshot={handleDownloadSnapshot}
+            onNavigate={onNavigate}
+          />
         )}
       </div>
 

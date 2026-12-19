@@ -60,17 +60,17 @@ export function HomePage({ onNavigate }: HomePageProps) {
             <div className="lg:col-span-6">
               <div className="relative aspect-[4/3] w-full overflow-hidden border border-[#111318]/15 dark:border-[#FAF8F4]/15 bg-[#111318]">
                 <img
-                  src="/src/assets/images/hero_offset_press_1795674262436.jpg"
-                  alt="Five-colour offset printing press at Excel Print and Packs"
+                  src="/src/assets/images/hero_packaging_showcase_1797668491122.jpg"
+                  alt="Curated custom printed monocartons, rigid gift box, carry bag, catalogue and Pantone swatches by Excel Print and Packs"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute bottom-0 left-0 bg-[#D8006C] text-white px-4 py-3 sm:px-6 sm:py-4">
                   <div className="font-display font-black text-xl sm:text-3xl leading-none">
-                    Offset
+                    Custom
                   </div>
                   <div className="mt-1 font-mono-tech text-[10px] sm:text-[11px] uppercase tracking-[0.16em] sm:tracking-[0.18em] text-white/90">
-                    5-Colour Precision
+                    Print &amp; Packaging
                   </div>
                 </div>
               </div>

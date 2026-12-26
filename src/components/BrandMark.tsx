@@ -2,11 +2,11 @@ import React from 'react';
 
 export function CmykStrip() {
   return (
-    <div className="grid grid-cols-4 w-full h-1" aria-hidden="true">
-      <div className="bg-[#00A8E8]" />
-      <div className="bg-[#D8006C]" />
-      <div className="bg-[#F7D117]" />
-      <div className="bg-[#111318] dark:bg-[#FAF8F4]" />
+    <div className="flex w-full h-1 gap-0" aria-hidden="true">
+      <div className="flex-1 bg-[#00A8E8]" />
+      <div className="flex-1 bg-[#D8006C]" />
+      <div className="flex-1 bg-[#F7D117]" />
+      <div className="flex-1 bg-[#111318] dark:bg-[#FAF8F4]" />
     </div>
   );
 }

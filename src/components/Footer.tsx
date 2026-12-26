@@ -28,7 +28,6 @@ export function Footer({ onNavigate }: FooterProps) {
   return (
     <footer className="bg-[#111318] text-[#FAF8F4]">
       <CmykStrip />
-      <div className="h-px w-full bg-[#FAF8F4]/65 dark:bg-white/20" aria-hidden="true" />
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10 pb-8 sm:pb-12 border-b border-white/12">
           <div>

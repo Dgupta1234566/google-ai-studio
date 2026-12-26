@@ -11,8 +11,8 @@ import {
 
 export const INQUIRY_RECIPIENTS = [
   'dhruvgupta212001@gmail.com',
-  'aarushmangla2003@gmail.com',
   'atulgupta.excel@gmail.com',
+  'aarushmangla2003@gmail.com',
 ] as const;
 
 const __filename = fileURLToPath(import.meta.url);
@@ -243,6 +243,7 @@ export async function deliverInquiryEmail(values: ContactFormValues): Promise<{
           text,
           html,
         }),
+        signal: AbortSignal.timeout(15000),
       });
 
       if (!response.ok) {
@@ -299,6 +300,7 @@ export async function deliverInquiryEmail(values: ContactFormValues): Promise<{
         _template: 'table',
         _captcha: 'false',
       }),
+      signal: AbortSignal.timeout(15000),
     });
 
     const data = (await response.json().catch(() => null)) as {

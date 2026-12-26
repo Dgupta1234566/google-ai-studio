@@ -152,8 +152,8 @@ test('contact form validation rejects missing/invalid fields and accepts valid i
 
   assert.deepEqual([...INQUIRY_RECIPIENTS], [
     'dhruvgupta212001@gmail.com',
-    'aarushmangla2003@gmail.com',
     'atulgupta.excel@gmail.com',
+    'aarushmangla2003@gmail.com',
   ]);
 });
 
@@ -168,7 +168,6 @@ test('server direct web submission sends to all 3 recipients without exposing ma
 
   let capturedUrl = '';
   let capturedBody: Record<string, unknown> = {};
-
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     capturedUrl = String(input);
     capturedBody = JSON.parse(String(init?.body || '{}'));
@@ -198,7 +197,7 @@ test('server direct web submission sends to all 3 recipients without exposing ma
     );
     assert.equal(
       capturedBody._cc,
-      'aarushmangla2003@gmail.com,atulgupta.excel@gmail.com',
+      'atulgupta.excel@gmail.com,aarushmangla2003@gmail.com',
     );
     assert.equal(capturedBody._replyto, 'priya@novapharma.example');
   } finally {
